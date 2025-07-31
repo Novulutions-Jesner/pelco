@@ -246,8 +246,8 @@ class PaymentController extends Controller
 
         $qr_code = $this->generateService::qr_code($url, 80);
 
-        $amount = $data['current_bill']['amount' ?? 0];
-        $assumed_penalty = $amount * 0.15;
+        $amount = $data['current_bill']['amount'];
+        $assumed_penalty = $data['current_bill']['penalty'];
         $assumed_amount_after_due = $amount + $assumed_penalty;
 
         $data['current_bill']['assumed_penalty'] = $assumed_penalty;

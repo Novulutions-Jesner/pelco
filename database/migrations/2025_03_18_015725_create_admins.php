@@ -14,8 +14,12 @@ return new class extends Migration
         Schema::create('admins', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->json('zones')
+                ->nullable();
             $table->string('email')
                 ->unique();
+            $table->string('contact_no')
+                ->nullable();
             $table->string('user_type');
             $table->string('password');
             $table->rememberToken();

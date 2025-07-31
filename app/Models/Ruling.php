@@ -15,6 +15,7 @@ class Ruling extends Model
         'disconnection_date',
         'disconnection_rule',
         'snr_dc_rule',
+        'penalty_percentage'
     ];
 
 }

@@ -22,25 +22,9 @@ class PaymentBreakdownService {
 
     }
 
-    public static function getPenalty(?int $id = null) {
+    public static function getPenalty() {
 
-        if(!is_null($id)) {
-            return PaymentBreakdownPenalty::where('id', $id)
-                ->first() ?? null;
-        }
-
-        return PaymentBreakdownPenalty::get();
-
-    }
-
-    public static function getServiceFee(?int $id = null) {
-
-        if(!is_null($id)) {
-            return PaymentServiceFee::with('property')->where('id', $id)
-                ->first() ?? null;
-        }
-
-        return PaymentServiceFee::with('property')->get();
+        return Ruling::first();
 
     }
 
@@ -72,64 +56,6 @@ class PaymentBreakdownService {
                     $message = 'Payment breakdown added';
                     break;
 
-                case 'penalty':
-                    $penalties = array_map(
-                        fn($from, $to, $amount_type, $amount) => compact('from', 'to', 'amount_type', 'amount'),
-                        $payload['penalty']['from'] ?? [],
-                        $payload['penalty']['to'] ?? [],
-                        $payload['penalty']['amount_type'] ?? [],
-                        $payload['penalty']['amount'] ?? []
-                    );
-
-                    PaymentBreakdownPenalty::query()->delete();
-
-                    foreach ($penalties as $item) {
-                        $model = PaymentBreakdownPenalty::updateOrCreate(
-                            [
-                                'due_from' => $item['from'],
-                                'due_to' => $item['to'],
-                            ],
-                            [
-                                'amount_type' => $item['amount_type'],
-                                'amount' => $item['amount'],
-                            ]
-                        );
-
-                        if ($model->wasRecentlyCreated) {
-                            $message = 'Payment penalty added';
-                        } else {
-                            $message = 'Payment penalty updated';
-                        }
-                    }
-                    break;
-
-                case 'service-fee':
-                    $serviceFees = array_map(
-                        fn($property_type, $amount) => compact('property_type', 'amount'),
-                        $payload['service_fee']['property_type'] ?? [],
-                        $payload['service_fee']['amount'] ?? []
-                    );
-
-                    PaymentServiceFee::query()->delete();
-
-                    foreach ($serviceFees as $item) {
-                        $model = PaymentServiceFee::updateOrCreate(
-                            [
-                                'property_id' => $item['property_type'],
-                            ],
-                            [
-                                'amount' => $item['amount'],
-                            ]
-                        );
-
-                        if ($model->wasRecentlyCreated) {
-                            $message = 'Service fee added';
-                        } else {
-                            $message = 'Service fee updated';
-                        }
-                    }
-                    break;
-
                 case 'discount':
                     $model = PaymentDiscount::create([
                         'eligible' => $payload['eligible'],
@@ -139,28 +65,6 @@ class PaymentBreakdownService {
                         'amount' => $payload['amount'],
                     ]);
                     $message = 'Payment discount added';
-                    break;
-
-                case 'ruling':
-                    $firstRow = Ruling::first();
-
-                    if ($firstRow) {
-                        $firstRow->update([
-                            'due_date' => $payload['due_date'],
-                            'disconnection_date' => $payload['disconnection_date'],
-                            'disconnection_rule' => $payload['disconnection_rule'],
-                            'snr_dc_rule' => $payload['snr_dc_rule']
-                        ]);
-                        $message = 'Ruling updated';
-                    } else {
-                        Ruling::create([
-                            'due_date' => $payload['due_date'],
-                            'disconnection_date' => $payload['disconnection_date'],
-                            'disconnection_rule' => $payload['disconnection_rule'],
-                            'snr_dc_rule' => $payload['snr_dc_rule']
-                        ]);
-                        $message = 'Ruling added';
-                    }
                     break;
 
                 default:

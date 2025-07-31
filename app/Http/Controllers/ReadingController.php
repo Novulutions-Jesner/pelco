@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Auth;
+
 
 class ReadingController extends Controller
 {
@@ -27,6 +29,7 @@ class ReadingController extends Controller
     public $paymentServiceFee;
     public $generateService;
     public $isTesting = false;
+    public $user;
 
     public function __construct(MeterService $meterService, 
         PaymentBreakdown $paymentBreakdownService, 
@@ -42,7 +45,8 @@ class ReadingController extends Controller
                     abort(403, 'Unauthorized');
                 }
             }
-    
+            $this->user = Auth::user();
+
             return $next($request);
         });
 
@@ -94,7 +98,13 @@ class ReadingController extends Controller
             }
         }
 
-        $zones = $this->meterService->getZones();
+        if($this->user->user_type == 'technician') {
+             $zones = json_decode($this->user->zones, true);
+            $zones = $this->meterService->getZones($zones);
+        } else {
+            $zones = $this->meterService->getZones();
+        }
+
 
         return view('reading.index', compact('isReRead', 'reference_no', 'zones'));
     }
@@ -122,8 +132,8 @@ class ReadingController extends Controller
 
         $qr_code = $this->generateService::qr_code($url, 80);
 
-        $amount = $data['current_bill']['amount' ?? 0];
-        $assumed_penalty = $amount * 0.15;
+        $amount = $data['current_bill']['amount'];
+        $assumed_penalty = $data['current_bill']['penalty'];
         $assumed_amount_after_due = $amount + $assumed_penalty;
 
         $data['current_bill']['assumed_penalty'] = $assumed_penalty;
@@ -139,7 +149,14 @@ class ReadingController extends Controller
 
     public function report(Request $request) {
 
-        $zones = $this->meterService->getZones();
+        
+        if($this->user->user_type == 'technician') {
+             $zones = json_decode($this->user->zones, true);
+            $zones = $this->meterService->getZones($zones);
+        } else {
+            $zones = $this->meterService->getZones();
+        }
+
         $zone = $request->zone ?? 'all';
 
         $entries = $request->entries ?? 10;

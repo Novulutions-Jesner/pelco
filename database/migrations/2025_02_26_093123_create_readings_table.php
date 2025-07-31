@@ -13,6 +13,8 @@ return new class extends Migration
     {
         Schema::create('readings', function (Blueprint $table) {
             $table->id();
+            $table->string('client_reference_no')
+                ->nullable();
             $table->string('zone')
                 ->nullable();
             $table->string('account_no');

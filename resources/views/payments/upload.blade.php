@@ -7,6 +7,9 @@
                 <h1>Import Previous Billing</h1>
             </div>
             <div class="inner-content mt-5">
+                <div class="reminder blinking d-none pb-4">
+                    <div class="alert alert-primary text-uppercase fw-bold text-center pb-3">Please avoid refreshing or leaving the page while uploading to prevent errors.</div>
+                </div>      
                 <form method="POST" enctype="multipart/form-data">
                     @csrf
                     <div class="row">
@@ -27,6 +30,7 @@
         </div>
     </main>
 @endsection
+
 @section('script')
 <script>
     $(function () {
@@ -39,9 +43,12 @@
 
         $("form").on("submit", function (e) {
             e.preventDefault();
-            showLoader();
 
-            let formData = new FormData(this);
+            const $form = $(this);
+            const formData = new FormData(this);
+
+            showLoader($form);
+
             $(".warning").html("");
 
             axios.post("{{ route(Route::currentRouteName()) }}", formData, {
@@ -58,15 +65,28 @@
                 let delay = 0;
 
                 messages.forEach(({ sheet, status, message, errors = [] }) => {
-                    // Delayed alert popup for each sheet
                     setTimeout(() => {
                         alert(status, `${sheet}: ${message}`);
                     }, delay);
                     delay += 800;
 
-                    // Assign border/text color based on status
-                    const borderColor = status === 'success' ? 'success' : (status === 'warning' ? 'warning' : 'danger');
-                    const textColor = status === 'success' ? 'text-success' : (status === 'warning' ? 'text-warning' : 'text-danger');
+                    const borderColor =
+                        status === 'success' ? 'success' :
+                        (status === 'warning' ? 'warning' : 'danger');
+
+                    const textColor =
+                        status === 'success' ? 'text-success' :
+                        (status === 'warning' ? 'text-warning' : 'text-danger');
+
+                    const renderError = (err) => {
+                        if (typeof err === 'string') return err;
+                        if (err && typeof err === 'object') {
+                            const row = (typeof err.row !== 'undefined' && err.row !== null) ? `Row ${err.row}` : '';
+                            const reason = err.reason || err.message || JSON.stringify(err);
+                            return row ? `${row} - ${reason}` : reason;
+                        }
+                        return String(err);
+                    };
 
                     displayHTML += `
                         <hr class="mb-4">
@@ -77,7 +97,7 @@
                                 ${errors.length ? `
                                     <div style="max-height: 200px; overflow-y: auto">
                                         <ul class="list-unstyled small ${textColor}">
-                                            ${errors.map(err => `<li>${typeof err === 'string' ? err : `Row ${err.row} - ${err.reason}`}</li>`).join('')}
+                                            ${errors.map(err => `<li>${renderError(err)}</li>`).join('')}
                                         </ul>
                                     </div>
                                 ` : ''}
@@ -94,16 +114,47 @@
                 alert("error", "Something went wrong while uploading.");
             })
             .finally(() => {
-                hideLoader();
+                hideLoader($form);
             });
         });
 
-        function showLoader() {
-            $('.showBtn').html("<i class='bx bx-loader-alt bx-spin'></i>");
+        function showLoader($form) {
+            $form.find('input[type="file"]').prop('disabled', true).attr('aria-disabled', 'true').val('');
+            $('.reminder').removeClass('d-none');
+
+            const $submitBtns = $form.find('button[type="submit"], input[type="submit"]');
+            $submitBtns.each(function () {
+                const $btn = $(this);
+                const label = $btn.is('button') ? $btn.html() : $btn.val();
+                $btn.data('original-label', label);
+
+                if ($btn.is('button')) {
+                    $btn.html('Uploading... <i class="bx bx-loader-alt bx-spin"></i>');
+                } else {
+                    $btn.val('Uploading...');
+                }
+
+                $btn.prop('disabled', true).attr({ 'aria-disabled': 'true', 'aria-busy': 'true' });
+            });
         }
 
-        function hideLoader() {
-            $('.showBtn').html("Submit");
+        function hideLoader($form) {
+            $('.reminder').addClass('d-none');
+            $form.find('input[type="file"]').prop('disabled', false).removeAttr('aria-disabled').val('');
+
+            const $submitBtns = $form.find('button[type="submit"], input[type="submit"]');
+            $submitBtns.each(function () {
+                const $btn = $(this);
+                const original = $btn.data('original-label');
+
+                if ($btn.is('button')) {
+                    $btn.html(original);
+                } else {
+                    $btn.val(original);
+                }
+
+                $btn.prop('disabled', false).removeAttr('aria-disabled').removeAttr('aria-busy');
+            });
         }
     });
 </script>

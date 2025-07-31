@@ -6,17 +6,17 @@ use App\Models\Ruling;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithStartRow;
+use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\SkipsFailures;
 use Maatwebsite\Excel\Concerns\SkipsOnFailure;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 
-class SettingsImport implements ToCollection, WithStartRow, SkipsEmptyRows, SkipsOnFailure
+class SettingsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows, SkipsOnFailure
 {
     use SkipsFailures;
 
     protected $sheetName;
-    protected $rowCounter = 0;
+    protected $rowCounter = 3;
     protected $skippedRows = [];
 
     public function __construct($sheetName = 'Unknown Sheet')
@@ -32,11 +32,12 @@ class SettingsImport implements ToCollection, WithStartRow, SkipsEmptyRows, Skip
 
             foreach ($rows as $row) {
 
-                $key = strtoupper(trim($row[0] ?? ''));
-                $value = trim($row[1] ?? '');
+                $key = strtoupper(trim($row['name'] ?? ''));
+                $value = trim($row['value'] ?? '');
+
 
                 if ($key === '' || $value === '') {
-                    $this->skippedRows[] = "Row skipped: Empty key or value.";
+                    $this->skippedRows[] = "Row skipped: Empty value for $key.";
                     continue;
                 }
 
@@ -53,8 +54,8 @@ class SettingsImport implements ToCollection, WithStartRow, SkipsEmptyRows, Skip
                     case 'SENIOR DISCOUNT LIMIT':
                         $data['snr_dc_rule'] = $value;
                         break;
-                    default:
-                        $this->skippedRows[] = "Row skipped: Empty key or value.";
+                    case 'PENALTY PERCENTAGE':
+                        $data['penalty_percentage'] = $value;
                         break;
                 }
 
@@ -74,9 +75,9 @@ class SettingsImport implements ToCollection, WithStartRow, SkipsEmptyRows, Skip
         }
     }
 
-    public function startRow(): int
+    public function headingRow(): int
     {
-        return 3;
+        return 2;
     }
 
     public function getRowCounter()

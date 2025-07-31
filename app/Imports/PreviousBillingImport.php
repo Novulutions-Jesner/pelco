@@ -15,6 +15,7 @@ use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use App\Services\PaymentBreakdownService;
+use App\Services\MeterService;
 use Carbon\Carbon;
 
 class PreviousBillingImport implements 
@@ -74,8 +75,10 @@ class PreviousBillingImport implements
         $billing_from = $this->transformDate($row['billing_from']);
         $billing_to = $this->transformDate($row['billing_to']);
         $zone = $this->sheetName;
+        $client_reference_no = $row['reference_no'];
 
         $reading_id = Reading::insertGetId([
+            'client_reference_no' => $client_reference_no,
             'zone' => $zone ?? null,
             'account_no' => $row['account_no'],
             'previous_reading' => $row['previous_reading'] ?? null,
@@ -83,22 +86,6 @@ class PreviousBillingImport implements
             'consumption' => $row['consumption'] ?? null,
             'created_at' => $billing_from,
             'updated_at' => $billing_from,
-        ]);
-
-        $bill = Bill::create([
-            'reading_id' => $reading_id,
-            'reference_no' => $row['reference_no'],
-            'bill_period_from' => $billing_from,
-            'bill_period_to' => $billing_to,
-            'previous_unpaid' => $this->cleanAmount($row['unpaid'] ?? 0),
-            'penalty' => $this->cleanAmount($row['penalty'] ?? 0),
-            'amount' => $this->cleanAmount($row['amount']),
-            'amount_paid' => $this->cleanAmount($row['amount_paid'] ?? 0),
-            'change' => $this->cleanAmount($row['change'] ?? 0),
-            'isPaid' => !empty($row['amount_paid']) ? 1 : 0,
-            'date_paid' => $this->transformDate($row['date_paid'] ?? null),
-            'due_date' => $this->transformDate($row['due_date'] ?? null),
-            'payor_name' => $row['payor_name'] ?? null,
         ]);
 
         $payload = [
@@ -109,6 +96,52 @@ class PreviousBillingImport implements
         ];
 
         $breakdowns = $this->create_breakdown($payload);
+
+        $discountAmount = collect($breakdowns['discounts'])->sum(function ($item) {
+            return is_numeric($item['amount']) ? floatval($item['amount']) : 0;
+        });
+
+      
+        $total = $this->cleanAmount($row['amount']);
+        $arrears = $this->cleanAmount($row['unpaid']);
+
+        $penaltyAmount = 0;
+        $amount_after_due = 0;
+        $hasPenalty = false;
+        
+        $paymentBreakdownService = app(paymentBreakdownService::class);
+        $penalties = $paymentBreakdownService::getPenalty();
+
+        $amountPayable = (float) $total - (float) $arrears - (float) $discountAmount;
+        $penaltyAmount = $amountPayable * $penalties->penalty_percentage ?? 0;
+
+        $hasPenalty = true;
+      
+        $overall_total = (float) $total - (float) $discountAmount;
+        $amount_after_due = $overall_total;
+
+        $prefix = env('REF_PREFIX');
+
+        $new_reference_no = $prefix . '-' . $client_reference_no;
+
+        $bill = Bill::create([
+            'reading_id' => $reading_id,
+            'reference_no' => $new_reference_no,
+            'bill_period_from' => $billing_from,
+            'bill_period_to' => $billing_to,
+            'previous_unpaid' => $arrears,
+            'penalty' => $penaltyAmount,
+            'total' => $total,
+            'discount' => $discountAmount,
+            'amount' => $overall_total,
+            'amount_paid' => $this->cleanAmount($row['amount_paid'] ?? 0),
+            'change' => $this->cleanAmount($row['change'] ?? 0),
+            'isPaid' => !empty($row['amount_paid']) ? 1 : 0,
+            'date_paid' => $this->transformDate($row['date_paid'] ?? null),
+            'due_date' => $this->transformDate($row['due_date'] ?? null),
+            'payor_name' => $row['payor_name'] ?? null,
+        ]);
+
         foreach ($breakdowns['deductions'] as $deduction) {
             BillBreakdown::insert([
                 'bill_id' => $bill->id,
@@ -165,18 +198,23 @@ class PreviousBillingImport implements
 
         $sc_discount = SeniorDiscount::where('account_no', $payload['account_no'])->first();
 
+    
         $appliedDiscounts = [];
+        $discountAmount = 0;
+
         if ($sc_discount) {
             $scStartDate = Carbon::parse($sc_discount->effective_date);
             $scEndDate = Carbon::parse($sc_discount->expired_date);
             $billDate = Carbon::parse($payload['date']);
 
             $isEligible = $billDate->between($scStartDate, $scEndDate);
+            
             foreach ($discounts as $discount) {
                 if ($discount->eligible === 'senior' && $isEligible) {
                     $discountAmount = strtolower($discount->type) === 'percentage'
                         ? $payload['basic_charge'] * $discount->amount
                         : $discount->amount;
+
 
                     $appliedDiscounts[] = [
                         'name' => $discount->name,
@@ -187,9 +225,10 @@ class PreviousBillingImport implements
             }
         }
 
+       
         return [
             'deductions' => $deductions,
-            'discounts' => $appliedDiscounts
+            'discounts' => $appliedDiscounts,
         ];
     }
 

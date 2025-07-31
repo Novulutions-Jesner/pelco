@@ -14,7 +14,9 @@ class Admin extends Authenticatable
 
     protected $fillable = [
         'name',
+        'zones',
         'email',
+        'contact_no',
         'user_type',
         'password',
         'token',

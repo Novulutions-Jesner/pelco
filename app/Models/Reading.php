@@ -11,6 +11,7 @@ class Reading extends Model
 
     protected $table = 'readings';
     protected $fillable = [
+        'client_reference_no',
         'zone',
         'account_no',
         'previous_reading',

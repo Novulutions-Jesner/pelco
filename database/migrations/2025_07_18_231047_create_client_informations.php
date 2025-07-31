@@ -13,6 +13,8 @@ return new class extends Migration
     {
         Schema::create('client_informations', function (Blueprint $table) {
             $table->id();
+            $table->string('client_logo')
+                ->nullable();
             $table->string('company_client')
                 ->nullable();
             $table->string('address')

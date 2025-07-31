@@ -66,10 +66,15 @@ class MeterService {
         ];
     }
 
-    public function getZones() {
-        $zones = Zones::select('zone', 'area')
-            ->get();
-        return $zones;
+    public function getZones(array $zones = [])
+    {
+        $query = Zones::select('zone', 'area');
+
+        if (!empty($zones)) {
+            $query->whereIn('zone', $zones);
+        }
+
+        return $query->get();
     }
 
     public function filterAccount(array $filter) {
@@ -253,8 +258,6 @@ class MeterService {
         return $grouped->values()->all();
     }
 
-
-
     public static function getData(?int $id = null) {
 
         if(!is_null($id)) {
@@ -319,8 +322,6 @@ class MeterService {
 
         return $grouped[0] ?? [];
     }
-
-
 
     public function locate(array $payload) {    
 
@@ -658,7 +659,10 @@ class MeterService {
         $sc_discount_start = $sc_discount->effective_date ?? null;
         $sc_discount_end = $sc_discount->expired_date ?? null;
 
-        $total = collect($deductions)->sum('amount');
+        $total = collect($deductions)->sum(function ($item) {
+            return is_numeric($item['amount']) ? floatval($item['amount']) : 0;
+        });
+
         $basic_charge = collect($deductions)
             ->where('name', 'Basic Charge')
             ->sum('amount');
@@ -704,42 +708,44 @@ class MeterService {
             ->firstWhere('name', 'Previous Balance')['amount'] ?? 0;
 
         // penalty
+
         $penaltyAmount = 0;
         $amount_after_due = 0;
         $hasPenalty = false;
 
         if($unpaidAmount != 0) {
-
             $penalties = $this->paymentBreakdownService::getPenalty();
             $amountPayable = $total - $arrears - $discountAmount;
+            $penaltyAmount = $amountPayable * $penalties->penalty_percentage ?? 0;
 
-            foreach ($penalties as $penalty) {
-
-                if (strtolower($penalty->amount_type) === 'percentage') {
-                    $penaltyAmount = $amountPayable * ($penalty->amount);
-                } else {
-                    $penaltyAmount = $penalty->amount;
-                }
-
-                $amount_after_due = $overall_total + $penaltyAmount;
-                $hasPenalty = true;
-            }
+            $amount_after_due = $overall_total;
+            $hasPenalty = true;
         }
 
-        $date = $payload['date'];
-        $days_due = $ruling->due_date;
+        $date = Carbon::parse($payload['date']);
 
-        if($latest_reading) {
-            $lastReading = Carbon::parse($latest_reading->bill->bill_period_to);
-            $nextReading = $lastReading->addDays(1);
-            $bill_period_from = $nextReading->format('Y-m-d H:i:s');
-            $bill_period_to = Carbon::parse($payload['date'])->format('Y-m-d H:i:s');
+        $lastDayOfMonth = $date->copy()->endOfMonth();
+
+        $days = $lastDayOfMonth->day;
+
+        if($ruling->due_date === 'last') {
+            if ($days == 30 || $days == 31) {   
+                $due_date = $lastDayOfMonth->copy()->day($days)->format('Y-m-d H:i:s');
+            } else {
+                $due_date = $lastDayOfMonth->day;
+            }
         } else {
-            $bill_period_from = $date->copy()->subDays($days_due)->format('Y-m-d H:i:s');
+            $due_date = $lastDayOfMonth->copy()->day($ruling->due_date)->format('Y-m-d H:i:s');
+        }
+
+         if ($latest_reading) {
+            $lastReading = Carbon::parse($latest_reading->bill->bill_period_to);
+            $bill_period_from = $lastReading->format('Y-m-d H:i:s');
+            $bill_period_to = $date->format('Y-m-d H:i:s');
+        } else {
+            $bill_period_from = $date->copy()->format('Y-m-d H:i:s');
             $bill_period_to = $date->copy()->format('Y-m-d H:i:s');
         }
-        
-        $due_date = Carbon::parse($payload['date'])->addDays($days_due)->format('Y-m-d H:i:s');
 
         $isHighConsumption = $payload['is_high_consumption'] == 'yes' ? true : false;
 
@@ -870,13 +876,19 @@ class MeterService {
         return $result->toArray();
     }
 
-    private function generateReferenceNo() {
+    public function generateReferenceNo($reference_no = null) {
 
         $prefix = env('REF_PREFIX');
 
         do {
             $time = time();
-            $combined = $prefix . '-' . $time;
+            
+            if(!is_null($reference_no)) {
+                $combined = $prefix . '-' . $reference_no;
+            } else {
+                $combined = $prefix . '-' . $time;
+            }
+
             $exists = Bill::where('reference_no', $combined)
                 ->exists();
 

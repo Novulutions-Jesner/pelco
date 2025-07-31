@@ -6,17 +6,19 @@ use App\Models\ClientInformations;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithStartRow;
+use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\SkipsFailures;
 use Maatwebsite\Excel\Concerns\SkipsOnFailure;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Http;
 
-class ClientInformationImport implements ToCollection, WithStartRow, SkipsEmptyRows, SkipsOnFailure
+class ClientInformationImport implements ToCollection, WithHeadingRow, SkipsEmptyRows, SkipsOnFailure
 {
     use SkipsFailures;
 
     protected $sheetName;
-    protected $rowCounter = 0;
+    protected $rowCounter = 3;
     protected $skippedRows = [];
 
     public function __construct($sheetName = 'Unknown Sheet')
@@ -31,16 +33,20 @@ class ClientInformationImport implements ToCollection, WithStartRow, SkipsEmptyR
             $data = [];
 
             foreach ($rows as $row) {
-               
-                $key = strtoupper(trim($row[0] ?? ''));
-                $value = trim($row[1] ?? '');
+
+                $key = strtoupper(trim($row['name'] ?? ''));
+                $value = trim($row['value'] ?? '');
 
                 if ($key === '' || $value === '') {
-                    $this->skippedRows[] = "Row skipped: Empty key or value.";
+                    $this->skippedRows[] = "Row skipped: Empty value for $key.";
                     continue;
                 }
 
                 switch ($key) {
+                    case 'LOGO URL':
+                        $data['client_logo'] = 'client.png';
+                        $this->uploadLogo($value);
+                        break;
                     case 'COMPANY NAME / CLIENT NAME':
                         $data['company_client'] = $value;
                         break;
@@ -62,9 +68,6 @@ class ClientInformationImport implements ToCollection, WithStartRow, SkipsEmptyR
                     case 'BANK ACCOUNT NO.':
                         $data['bank_account_no'] = $value;
                         break;
-                    default:
-                        $this->skippedRows[] = "Row skipped: Empty key or value.";
-                        break;
                 }
             }
 
@@ -85,6 +88,16 @@ class ClientInformationImport implements ToCollection, WithStartRow, SkipsEmptyR
         }
     }
 
+    public function uploadLogo($url)
+    {
+        $response = Http::get($url);
+
+        if ($response->successful()) {
+            Storage::disk('public')->put('image/client.png', $response->body());
+        }
+
+    }
+
     public function getRowCounter()
     {
         return $this->rowCounter; 
@@ -95,8 +108,8 @@ class ClientInformationImport implements ToCollection, WithStartRow, SkipsEmptyR
         return $this->skippedRows;
     }
 
-    public function startRow(): int
+    public function headingRow(): int
     {
-        return 3;
+        return 2;
     }
 }

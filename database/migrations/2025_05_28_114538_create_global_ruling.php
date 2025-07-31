@@ -13,10 +13,11 @@ return new class extends Migration
     {
         Schema::create('global_ruling', function (Blueprint $table) {
             $table->id();
-            $table->integer('due_date');
-            $table->integer('disconnection_date');
-            $table->integer('disconnection_rule');
-            $table->integer('snr_dc_rule');
+            $table->string('due_date'); # 1 - 30 || LAST DAY OF MONTH
+            $table->string('disconnection_date'); # 1 - 30 || LAST DAY OF MONTH
+            $table->string('disconnection_rule');
+            $table->string('snr_dc_rule');
+            $table->string('penalty_percentage');
             $table->timestamps();
         });
     }

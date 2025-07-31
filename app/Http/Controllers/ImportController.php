@@ -33,6 +33,8 @@ class ImportController extends Controller
 
         $sheetToProcessMap = [
             'client informations' => 'client_informations',
+            'admin accounts' => 'admin_accounts',
+            'technician accounts' => 'technician_accounts',
             'concessionaire informations' => 'concessionaire',
             'senior citizen discount'      => 'sc_discount',
             'rates code' => 'rates_code',
@@ -48,6 +50,20 @@ class ImportController extends Controller
                 ],
                 'import_class' => \App\Imports\ClientInformationImport::class,
                 'success_message' => 'Client Informations imported successfully.',
+            ],
+            'admin_accounts' => [
+                'expected_headers' => [
+                    'name', 'role', 'email', 'password' 
+                ],
+                'import_class' => \App\Imports\AdminAccountImport::class,
+                'success_message' => 'Admin account imported successfully.',
+            ],
+            'technician_accounts' => [
+                'expected_headers' => [
+                    'name', 'zone_assigned', 'email', 'contact_no', 'password'
+                ],
+                'import_class' => \App\Imports\TechnicianAccountImport::class,
+                'success_message' => 'Technician account imported successfully.',
             ],
             'concessionaire' => [
                 'expected_headers' => [

@@ -72,7 +72,7 @@
                                             <div style="text-align: center; text-transform: uppercase;">
                                                 <div style="margin: 4px 0 0 0; display: flex; justify-content: space-between;">
                                                     <div>Bill Date</div>
-                                                    <div>{{\Carbon\Carbon::parse($data['current_bill']['created_at'])->format('m/d/Y')}}</div>
+                                                    <div>{{\Carbon\Carbon::parse($data['current_bill']['bill_period_to'])->format('m/d/Y')}}</div>
                                                 </div>
                                                 <div style="margin: 4px 0 0 0; display: flex; justify-content: space-between;">
                                                     <div>Period</div>
@@ -160,7 +160,7 @@
                                         <div style="margin: 5px 0 5px 0; width: 100%; height: 1px; border-bottom: 1px dashed black;"></div>                    
                                         <div class="oversized" style="display: flex; justify-content: space-between; margin: 5px 0 5px 0;">
                                             <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">Current Billing:</div>
-                                            <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">{{(float) $data['current_bill']['total'] - (float) $arrears - (float) $totalDiscount}}</div>
+                                            <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">{{number_format((float) $data['current_bill']['total'] - (float) $arrears - (float) $totalDiscount, 2)}}</div>
                                         </div>
                                         @if($arrears != 0)
                                             <div style="display: flex; justify-content: space-between;">

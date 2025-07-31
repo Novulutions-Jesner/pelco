@@ -12,9 +12,7 @@
                         </a>
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="{{route('payment-breakdown.create', ['action' => 'regular'])}}">Regular Breakdown</a></li>
-                            <li><a class="dropdown-item" href="{{route('payment-breakdown.create', ['action' => 'penalty'])}}">Penalty Breakdown</a></li>
                             <li><a class="dropdown-item" href="{{route('payment-breakdown.create', ['action' => 'discount'])}}">Discounts</a></li>
-                            <li><a class="dropdown-item" href="{{route('payment-breakdown.create', ['action' => 'service-fee'])}}">Service Fee</a></li>
                         </ul>
                     </div>                     
                 </div>
@@ -23,7 +21,7 @@
             <div class="inner-content mt-5 pb-5">
 
                 <ul class="nav nav-pills mb-5" id="pills-tab" role="tablist">
-                    @foreach(['regular' => 'Regular Breakdown', 'penalty' => 'Penalty Breakdown', 'discount' => 'Discounts', 'service-fee' => 'Service Fee', 'ruling' => 'Ruling'] as $key => $label)
+                    @foreach(['regular' => 'Regular Breakdown', 'discount' => 'Discounts', 'ruling' => 'Ruling'] as $key => $label)
                         <li class="nav-item" role="presentation">
                             <a 
                                 class="nav-link text-uppercase  {{ $view == $key ? 'active' : '' }}" 
@@ -57,28 +55,6 @@
                     </div>
                 @endif
 
-                @if($view == 'penalty')
-                    <div class="card shadow">
-                        <div class="card-header border-0 m-0 pt-3">
-                            <h6 class="card-title mb-0 text-uppercase fw-bold">Penalty Breakdown</h6>
-                        </div>
-                        <div class="card-body">
-                            <table class="w-100 table table-bordered table-hover" id="penalty-table">
-                                <thead>
-                                    <tr>
-                                        <th>Due Days (From)</th>
-                                        <th>Due Days (To)</th>
-                                        <th>Amount Type</th>
-                                        <th>Penalty Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                @endif
-
                 @if($view == 'discount')
                     <div class="card shadow">
                         <div class="card-header border-0 m-0 pt-3">
@@ -90,26 +66,6 @@
                                     <tr>
                                         <th>Name</th>
                                         <th>Eligible</th>
-                                        <th>Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                @endif
-
-                @if($view == 'service-fee')
-                    <div class="card shadow">
-                        <div class="card-header border-0 m-0 pt-3">
-                            <h6 class="card-title mb-0 text-uppercase fw-bold">Service Fee</h6>
-                        </div>
-                        <div class="card-body">
-                            <table class="w-100 table table-bordered table-hover" id="service-table">
-                                <thead>
-                                    <tr>
-                                        <th>Property</th>
                                         <th>Amount</th>
                                     </tr>
                                 </thead>
@@ -134,12 +90,16 @@
                                         <p class="card-text text-uppercase">Set the due date to a day after the billing date.</p>
                                         <div style="position: absolute; left: 0; bottom: 20px; width: 100%; padding: 0 20px 0 20px;">
                                             <label class="mb-2">No. of days</label>
-                                            <input 
-                                                type="number" 
+                                            <select 
                                                 name="due_date" 
                                                 id="due_date" 
-                                                class="form-control" 
-                                                value="{{ old('due_date', $ruling->due_date ?? '') }}">
+                                                class="form-control"
+                                            >
+                                                <option value="last" {{ old('due_date', $ruling->due_date ?? '') == 'last' ? 'selected' : '' }}>
+                                                    LAST DAY OF MONTH
+                                                </option>
+                                            </select>
+
                                             @error('due_date')
                                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                                             @enderror
@@ -156,12 +116,15 @@
                                         <p class="card-text text-uppercase">Schedule the disconnection date after the due date and make sure to notify the concessionaire about the pending status.</p>
                                         <div style="position: absolute; left: 0; bottom: 20px; width: 100%; padding: 0 20px 0 20px;">
                                             <label class="mb-2">No. of days</label>
-                                            <input 
-                                                type="number" 
+                                            <select 
                                                 name="disconnection_date" 
                                                 id="disconnection_date" 
-                                                class="w-100 form-control" 
-                                                value="{{ old('disconnection_date', $ruling->disconnection_date ?? '') }}">
+                                                class="form-control"
+                                            >
+                                                <option value="last" {{ old('disconnection_date', $ruling->disconnection_date ?? '') == 'last' ? 'selected' : '' }}>
+                                                    LAST DAY OF MONTH
+                                                </option>
+                                            </select>
                                             @error('disconnection_date')
                                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                                             @enderror
@@ -216,6 +179,31 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="col-12 col-md-4 mb-3">
+                                <div class="card shadow" style="min-height: 280px">
+                                    <div class="card-header">
+                                        <h5 class="card-title mb-0 text-uppercase fw-bold">Penalty Percentage</h5>
+                                    </div>
+                                    <div class="card-body position-relative mb-2">
+                                        <p class="card-text text-uppercase">
+                                            Specify the penalty rate to be applied for overdue payments. This will determine the additional percentage charged.
+                                        </p>
+                                        <div style="position: absolute; left: 0; bottom: 20px; width: 100%; padding: 0 20px 0 20px;">
+                                            <label class="mb-2">Penalty Rate (%)</label>
+                                            <input 
+                                                type="number" 
+                                                name="penalty_percentage" 
+                                                id="penalty_percentage" 
+                                                class="w-100 form-control" 
+                                                step="0.01"
+                                                value="{{ old('penalty_percentage', $ruling->penalty_percentage ?? '') }}">
+                                            @error('penalty_percentage')
+                                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                            @enderror
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="d-flex justify-content-end mt-4 pb-5">
                                 <button type="submit" class="btn btn-primary px-5 py-3 text-uppercase fw-bold px-4">Save</button>
                             </div>
@@ -240,7 +228,6 @@
 
         const regular = '{{ route('payment-breakdown.index', ['action' => 'regular']) }}';
         const penalty = '{{ route('payment-breakdown.index', ['action' => 'penalty']) }}';
-        const service = '{{ route('payment-breakdown.index', ['action' => 'service-fee']) }}';
         const discount = '{{ route('payment-breakdown.index', ['action' => 'discount']) }}';
 
         const regularTable = $('#regular-table').DataTable({
@@ -251,34 +238,6 @@
                 { data: 'name', name: 'name' }, 
                 { data: 'amount', name: 'amount' },
                 { data: 'actions', name: 'actions', orderable: false, searchable: false } 
-            ],
-            responsive: true,
-            order: [[0, 'desc']],
-            scrollX: true
-        });
-
-        const penaltyTable = $('#penalty-table').DataTable({
-            processing: true,
-            serverSide: true,
-            ajax: penalty,
-            columns: [
-                { data: 'due_from', name: 'due_from' }, 
-                { data: 'due_to', name: 'due_to' },
-                { data: 'amount_type', name: 'amount_type' },
-                { data: 'amount', name: 'amount' },
-            ],
-            responsive: true,
-            order: [[0, 'desc']],
-            scrollX: true
-        });
-
-        const serviceTable = $('#service-table').DataTable({
-            processing: true,
-            serverSide: true,
-            ajax: service,
-            columns: [
-                { data: 'property', name: 'property' }, 
-                { data: 'amount', name: 'amount' },
             ],
             responsive: true,
             order: [[0, 'desc']],
@@ -314,8 +273,6 @@
             let targetTable = null;
 
             if (tableElement.is('#regular-table')) targetTable = regularTable;
-            else if (tableElement.is('#penalty-table')) targetTable = penaltyTable;
-            else if (tableElement.is('#service-table')) targetTable = serviceTable;
             else if (tableElement.is('#discount-table')) targetTable = discountTable;
 
             if (targetTable) {

@@ -87,7 +87,7 @@ class StatusCodeImport implements
 
     public function getRowCounter()
     {
-        return $this->rowCounter;
+        return $this->rowCounter -1;
     }
     
 

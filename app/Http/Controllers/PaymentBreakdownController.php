@@ -250,8 +250,8 @@ class PaymentBreakdownController extends Controller
         if($action == 'ruling') {
 
             $validator = Validator::make($payload, [
-                'due_date' => 'required|integer',
-                'disconnection_date' => 'required|integer',
+                'due_date' => 'required|string',
+                'disconnection_date' => 'required|string',
                 'disconnection_rule' => 'required|integer',
                 'snr_dc_rule' => 'required|integer'
             ]);
