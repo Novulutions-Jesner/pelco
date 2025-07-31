@@ -113,7 +113,12 @@ class PreviousBillingImport implements
         $penalties = $paymentBreakdownService::getPenalty();
 
         $amountPayable = (float) $total - (float) $arrears - (float) $discountAmount;
-        $penaltyAmount = $amountPayable * $penalties->penalty_percentage ?? 0;
+        
+        if($arrears != 0) {
+            $penaltyAmount = $amountPayable * $penalties->penalty_percentage ?? 0;
+        } else {
+            $penaltyAmount = 0;
+        }
 
         $hasPenalty = true;
       
