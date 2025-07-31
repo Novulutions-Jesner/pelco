@@ -167,27 +167,11 @@
                                         PAID
                                     </div>
                                 @endif
-                                @php
-                                    $logoPath = public_path('images/client.png');
 
-                                    $base64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
-                                @endphp
-
-                                <div style="text-align: center; margin-top: 18px; margin-bottom: 10px; padding-bottom: 10px; display: flex; justify-content: center; align-items: center; gap: 15px;">
-                                    <div>
-                                        <img src="{{ asset('images/client.png')}}"
-                                            style="width: 90px; margin: 0 auto 10px auto" 
-                                            alt="logo" class="web-logo">
-                                    </div>
-                                    <div style="width: fit-content;">
-                                        <p style="font-size: 11px; text-transform: uppercase; margin: 0; font-weight: 600">Republic of the Philippines</p>
-                                        <p style="font-size: 15px; text-transform: uppercase; margin: 0; text-transform: uppercase; font-weight: 600">Bacolor Water District</p>
-                                        <p style="font-size: 12px; text-transform: uppercase; margin: 3px 0 0 0;">Sta. Ines, Bacolor, Pampanga</p>
-                                        <p style="font-size: 12px; text-transform: uppercase; margin: 0;">Tel No. (045) 900- 2911</p>
-                                        <p style="font-size: 12px; text-transform: uppercase; margin: 0;">Cell No. 09190644815</p>
-                                        <p style="font-size: 12px; text-transform: uppercase; margin: 0;">TIN 003 878 306 000 Non VAT</p>
-                                    </div>
-                                </div> 
+                                @include('bill.header', [
+                                    'solo' => true,
+                                    'info' => $data['company_information']    
+                                ])
                                 <div style="text-align:center; text-transform: uppercase; font-size: 16px; margin: 10px 0 10px 0;">
                                     <p style="font-size: 22px; text-transform: uppercase; margin: 0; text-transform: uppercase; font-weight: 600">Statement of Account</p>
                                 </div>
@@ -334,25 +318,19 @@
                                 <div style="margin: 5px 0 0 0; display: flex; justify-content: space-between; align-items: center;">
                                     <div style="text-transform: uppercase;">Penalty Date: </div>
                                     <div style="text-transform: uppercase;">
-                                        @if($data['current_bill']['hasPenalty'])
-                                            {{\Carbon\Carbon::parse($data['current_bill']['due_date'])->format('m/d/Y')}}
-                                        @endif
+                                        {{\Carbon\Carbon::parse($data['current_bill']['due_date'])->format('m/d/Y')}}
                                     </div>
                                 </div>
                                 <div style="margin: 5px 0 0 0; display: flex; justify-content: space-between; align-items: center;">
                                     <div style="text-transform: uppercase;">Penalty Amt: </div>
                                     <div style="text-transform: uppercase;">
-                                        @if($data['current_bill']['hasPenalty'])
-                                            {{number_format($data['current_bill']['penalty'], 2)}}
-                                        @endif
+                                        {{number_format($data['current_bill']['assumed_penalty'], 2)}}
                                     </div>
                                 </div>
                                 <div style="margin: 5px 0 0 0; display: flex; justify-content: space-between; align-items: center;">
                                     <div style="text-transform: uppercase; font-size: 20px; font-weight: 800;">Amount After Due:</div>
                                     <div style="text-transform: uppercase; font-size: 20px; font-weight: 800;">
-                                        @if($data['current_bill']['hasPenalty'])
-                                            {{number_format($data['current_bill']['amount_after_due'], 2)}}
-                                        @endif
+                                        {{number_format($data['current_bill']['assumed_amount_after_due'], 2)}}
                                     </div>
                                 </div>
                                 <div style="margin: 8px 0 5px 0; width: 100%; height: 1px; border-bottom: 1px dashed black;"></div>                    

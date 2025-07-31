@@ -66,77 +66,82 @@ class AccountOverviewController extends Controller
         return view('account-overview.index', compact('my', 'data', 'accounts', 'statement', 'sc_discounts'));
     }
 
-            public function bills(Request $request, ?string $reference_no = null)
-{
-    $userId = Auth::id();
+    public function bills(Request $request, ?string $reference_no = null)
+    {
+        $userId = Auth::id();
 
-    // View specific bill by reference number
-    if ($reference_no) {
-        $data = $this->meterService::getBill($reference_no);
+        // View specific bill by reference number
+        if ($reference_no) {
+            $data = $this->meterService::getBill($reference_no);
+            $amount = $data['current_bill']['amount'];
+            $assumed_penalty = $data['current_bill']['penalty'];
+            $assumed_amount_after_due = $amount + $assumed_penalty;
 
-        if (!$data) {
-            return redirect()->route('reading.index')->with('alert', [
-                'status' => 'error',
-                'message' => 'Bill Not Found',
-            ]);
+            $data['company_information'] = $this->clientService->getInfo();
+            $data['current_bill']['assumed_penalty'] = $assumed_penalty;
+            $data['current_bill']['assumed_amount_after_due'] = $assumed_amount_after_due;
+            
+            if (!$data) {
+                return redirect()->route('reading.index')->with('alert', [
+                    'status' => 'error',
+                    'message' => 'Bill Not Found',
+                ]);
+            }
+
+            $url = route('account-overview.bills.reference_no', ['reference_no' => $reference_no]);
+            $qr_code = $this->generateService::qr_code($url, 80);
+            $isViewBill = true;
+            $account_no = null;
+            $viewer = 'receipt';
+
+            return view('account-overview.bill', compact('isViewBill', 'data', 'account_no', 'viewer', 'reference_no', 'qr_code'));
         }
 
-        $url = route('account-overview.bills.reference_no', ['reference_no' => $reference_no]);
-        $qr_code = $this->generateService::qr_code($url, 80);
-        $isViewBill = true;
-        $account_no = null;
-        $viewer = 'receipt';
+        $account_no = $request->query('account_no');
+        $view = $request->query('view');
 
-        return view('account-overview.bill', compact('isViewBill', 'data', 'account_no', 'viewer', 'reference_no', 'qr_code'));
-    }
+        $clientData = $this->clientService::getData($userId);
+        $accounts = $clientData->accounts ?? [];
 
-    $account_no = $request->query('account_no');
-    $view = $request->query('view');
+        $validAccountNos = $accounts->pluck('account_no')->toArray();
 
-    $clientData = $this->clientService::getData($userId);
-    $accounts = $clientData->accounts ?? [];
+        $isAccountNoValid = !empty($account_no) && in_array($account_no, $validAccountNos);
+        $isViewValid = in_array($view, ['unpaid', 'paid']);
 
-    $validAccountNos = $accounts->pluck('account_no')->toArray();
-
-    $isAccountNoValid = !empty($account_no) && in_array($account_no, $validAccountNos);
-    $isViewValid = in_array($view, ['unpaid', 'paid']);
-
-    if ((!$isAccountNoValid) && !$isViewValid) {
-        if ($account_no !== null || $view !== null) {
-            return redirect()->route('account-overview.bills');
-        }
-    }
-
-    $statements = [];
-    $isPaid = $view === 'paid';
-
-    foreach ($accounts as $account) {
-        $bills = $this->meterService::getBills($account->account_no, true, $isPaid);
-        if (!empty($bills)) {
-            $statements[$account->account_no] = $bills;
-        }
-    }
-
-    if ($isAccountNoValid && $isViewValid) {
-        $data = $statements[$account_no] ?? [];
-
-        if ($request->ajax() && $request->has('account_no') && $request->has('view')) {
-            return $this->datatable('bills', $data);
+        if ((!$isAccountNoValid) && !$isViewValid) {
+            if ($account_no !== null || $view !== null) {
+                return redirect()->route('account-overview.bills');
+            }
         }
 
-        $viewer = 'bills';
-        return view('account-overview.bill', compact('viewer', 'account_no', 'view'));
+        $statements = [];
+        $isPaid = $view === 'paid';
+
+        foreach ($accounts as $account) {
+            $bills = $this->meterService::getBills($account->account_no, true, $isPaid);
+            if (!empty($bills)) {
+                $statements[$account->account_no] = $bills;
+            }
+        }
+
+        if ($isAccountNoValid && $isViewValid) {
+            $data = $statements[$account_no] ?? [];
+
+            if ($request->ajax() && $request->has('account_no') && $request->has('view')) {
+                return $this->datatable('bills', $data);
+            }
+
+            $viewer = 'bills';
+            return view('account-overview.bill', compact('viewer', 'account_no', 'view'));
+        }
+
+        if ($request->ajax()) {
+            return $this->datatable('account_nos', $accounts);
+        }
+
+        $viewer = 'accounts';
+        return view('account-overview.bill', compact('viewer'));
     }
-
-    if ($request->ajax()) {
-        return $this->datatable('account_nos', $accounts);
-    }
-
-    $viewer = 'accounts';
-    return view('account-overview.bill', compact('viewer'));
-}
-
-
 
     public function datatable($type, $query)
     {

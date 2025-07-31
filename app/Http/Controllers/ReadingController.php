@@ -10,6 +10,7 @@ use App\Models\BillBreakdown;
 use App\Models\Reading;
 use App\Services\GenerateService;
 use App\Services\MeterService;
+use App\Services\ClientService;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class ReadingController extends Controller
     
     public $meterService;
     public $paymentBreakdownService;
+    public $clientService;
     public $paymentServiceFee;
     public $generateService;
     public $isTesting = false;
@@ -34,7 +36,8 @@ class ReadingController extends Controller
     public function __construct(MeterService $meterService, 
         PaymentBreakdown $paymentBreakdownService, 
         PaymentServiceFee $paymentServiceFee,
-        GenerateService $generateService)
+        GenerateService $generateService,
+        ClientService $clientService)
     {
 
         $this->middleware(function ($request, $next) {
@@ -54,6 +57,7 @@ class ReadingController extends Controller
         $this->paymentBreakdownService = $paymentBreakdownService;
         $this->paymentServiceFee = $paymentServiceFee;
         $this->generateService = $generateService;
+        $this->clientService = $clientService;
 
         $this->isTesting = env('IS_TEST_READING');
     }
@@ -136,6 +140,7 @@ class ReadingController extends Controller
         $assumed_penalty = $data['current_bill']['penalty'];
         $assumed_amount_after_due = $amount + $assumed_penalty;
 
+        $data['company_information'] = $this->clientService->getInfo();
         $data['current_bill']['assumed_penalty'] = $assumed_penalty;
         $data['current_bill']['assumed_amount_after_due'] = $assumed_amount_after_due;
         

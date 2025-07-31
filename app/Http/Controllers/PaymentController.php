@@ -6,6 +6,7 @@ use App\Imports\PreviousBillingImport;
 use App\Models\Bill;
 use App\Services\GenerateService;
 use App\Services\MeterService;
+use App\Services\ClientService;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -23,11 +24,14 @@ class PaymentController extends Controller
 
     public $meterService;
     public $generateService;
+    public $clientService;
 
     public function __construct(MeterService $meterService, 
-        GenerateService $generateService) {
+        GenerateService $generateService,
+        ClientService $clientService) {
         $this->meterService = $meterService;
         $this->generateService = $generateService;
+        $this->clientService = $clientService;
     }
 
     public function index(Request $request)
@@ -250,6 +254,7 @@ class PaymentController extends Controller
         $assumed_penalty = $data['current_bill']['penalty'];
         $assumed_amount_after_due = $amount + $assumed_penalty;
 
+        $data['company_information'] = $this->clientService->getInfo();
         $data['current_bill']['assumed_penalty'] = $assumed_penalty;
         $data['current_bill']['assumed_amount_after_due'] = $assumed_amount_after_due;
 

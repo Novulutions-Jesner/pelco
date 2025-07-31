@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\UserAccounts;
+use App\Models\ClientInformations;
 use App\Models\StatusCode;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -11,6 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class ClientService {
+
+    public function getInfo() {
+        return ClientInformations::first()->toArray() ?? [];
+    }
 
     public static function getData($id = null, $zone = null, $search = null)
     {
