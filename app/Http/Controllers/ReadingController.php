@@ -10,6 +10,7 @@ use App\Models\BillBreakdown;
 use App\Models\Reading;
 use App\Services\GenerateService;
 use App\Services\MeterService;
+use App\Services\BillService;
 use App\Services\ClientService;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -20,12 +21,13 @@ use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
+use App\Http\Requests\StoreReadingRequest;
 
 
 class ReadingController extends Controller
 {
-    
     public $meterService;
+    public $billService;
     public $paymentBreakdownService;
     public $clientService;
     public $paymentServiceFee;
@@ -34,6 +36,7 @@ class ReadingController extends Controller
     public $user;
 
     public function __construct(MeterService $meterService, 
+        BillService $billService, 
         PaymentBreakdown $paymentBreakdownService, 
         PaymentServiceFee $paymentServiceFee,
         GenerateService $generateService,
@@ -54,6 +57,7 @@ class ReadingController extends Controller
         });
 
         $this->meterService = $meterService;
+        $this->billService = $billService;
         $this->paymentBreakdownService = $paymentBreakdownService;
         $this->paymentServiceFee = $paymentServiceFee;
         $this->generateService = $generateService;
@@ -68,25 +72,15 @@ class ReadingController extends Controller
             
             $payload = $request->all();
 
-            if(isset($payload['isGetPrevious']) && $payload['isGetPrevious'] == true) {
-                $response = $this->meterService->getPreviousReading($payload['account_no']);
-                return response()->json($response);
-            }
-
-            if(isset($payload['isReRead']) && $payload['isReRead'] == 'true') {
-                $response = $this->meterService->getReRead($payload['reference_no']);
-                return response()->json($response);
-            }
-
             if(isset($payload['isGetRecentReading']) && $payload['isGetRecentReading'] == true) {
                 $response = session('recent_reading') ?? null;
                 return response()->json($response);
             }
 
-            if(isset($payload['isGetReadUnread']) && $payload['isGetReadUnread'] == true) {
-                $response = $this->meterService->getReadUnread($payload['targetDate']);
-                return response()->json($response);
-            }
+                if(isset($payload['isGetReadUnread']) && $payload['isGetReadUnread'] == true) {
+                    $response = $this->meterService->getReadUnread($payload['targetDate']);
+                    return response()->json($response);
+                }
 
             $response = $this->meterService->filterAccount($request->all());
             return response()->json($response);
@@ -96,14 +90,14 @@ class ReadingController extends Controller
         $reference_no = $request->input('reference_no') ?? null;
 
         if($isReRead) {
-            $bill = $this->meterService->getBill($reference_no);
+            $bill = $this->billService->getReading($reference_no);
             if(isset($bill['status']) && $bill['status'] == 'error') {
                 return redirect()->route('reading.index');
             }
         }
 
         if($this->user->user_type == 'technician') {
-             $zones = json_decode($this->user->zones, true);
+            $zones = json_decode($this->user->zones, true);
             $zones = $this->meterService->getZones($zones);
         } else {
             $zones = $this->meterService->getZones();
@@ -115,20 +109,19 @@ class ReadingController extends Controller
 
     public function show(string $reference_no) {
 
-        $data = $this->meterService::getBill($reference_no);
+        $data = $this->billService->getReading($reference_no);
 
-        if(isset($data['status']) && $data['status'] == 'error') {
-
-            if(empty($data['client']['account_no'])) {
-                return redirect()->back()->with('alert', [
-                    'status' => 'error',
-                    'message' => 'No concessionaire found'
-                ]);
-            }
-
-            return redirect()->route('reading.index')->with('alert', [
+        if(!$data) {
+            return redirect()->back()->with('alert', [
                 'status' => 'error',
-                'message' => 'Bill Not Found'
+                'message' => 'No bill found'
+            ]);
+        }
+
+        if(empty($data['client'])) {
+            return redirect()->back()->with('alert', [
+                'status' => 'error',
+                'message' => 'No concessionaire found with this bill'
             ]);
         }
 
@@ -136,19 +129,14 @@ class ReadingController extends Controller
 
         $qr_code = $this->generateService::qr_code($url, 80);
 
-        $amount = $data['current_bill']['amount'];
-        $assumed_penalty = $data['current_bill']['penalty'];
-        $assumed_amount_after_due = $amount + $assumed_penalty;
-
         $data['company_information'] = $this->clientService->getInfo();
-        $data['current_bill']['assumed_penalty'] = $assumed_penalty;
-        $data['current_bill']['assumed_amount_after_due'] = $assumed_amount_after_due;
-        
-        $isReRead = [
-            'status' => $data['current_bill']['reading']['isReRead'] ?? false,
-            'reference_no' => $data['current_bill']['reading']['reread_reference_no']
-        ];
+        $data = json_decode(json_encode($data), true);
 
+        $isReRead = [
+            'status' => $data['bill']['isReRead'] ?? false,
+            'reference_no' => $data['bill']['reread_reference_no'] ?? null
+        ];
+        
         return view('reading.show', compact('data', 'isReRead', 'reference_no', 'qr_code'));
     }
 
@@ -185,171 +173,6 @@ class ReadingController extends Controller
 
         return view('reading.report', compact('data', 'entries', 'zones', 'zone', 'date', 'toSearch'));
 
-    }
-
-    public function store(Request $request)
-    {
-        $payload = $request->all();
-
-        if(isset($payload['isClearRecent']) && $payload['isClearRecent'] == true) {
-            session()->forget('recent_reading');
-            return response()->json([
-                'status' => 'success',
-                'message' => 'recent reading cleared'
-            ]);
-        }
-
-        $validator = Validator::make($payload, [
-            'reading_month' => [
-                function ($attribute, $value, $fail) {
-                    if ($this->isTesting && empty($value)) {
-                        return $fail('Reading month is required.');
-                    }
-                }
-            ],
-            'account_no' => [
-                'required',
-                function ($attribute, $value, $fail) {
-                    if (!DB::table('concessioner_accounts')
-                        ->where('account_no', $value)
-                        ->exists()) {
-                        $fail('The meter no. or account no. does not exist.');
-                    }
-                },
-            ],
-            'previous_reading' => 'required|integer',
-            'present_reading' => 'required|integer',
-            'is_high_consumption' => 'required|in:yes,no',
-            'isReRead' => 'required|in:true,false',
-            'reference_no' => 'nullable|exists:bill,reference_no'
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Validation failed.',
-                'errors' => $validator->errors()
-            ], 422);
-        }
-
-        try {
-            if ($this->isTesting) {
-                $date = Carbon::createFromFormat('Y-m-d', $payload['reading_month']);
-            } else {
-                $date = Carbon::now();
-            }
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Invalid reading month format. Use "Month YYYY" (e.g., January 2025).'
-            ], 400);
-        }
-
-        $month = $date->month;
-        $year = $date->year;
-        $account_no = $payload['account_no'];
-
-        $isReRead = $payload['isReRead'];
-
-        if(!$isReRead) {
-            $exists = Reading::whereMonth('created_at', $month)
-                ->whereYear('created_at', $year)
-                ->where('account_no', $account_no)
-                ->exists();
-
-            if ($exists) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => "Reading already exists for {$date->format('F Y')}."
-                ], 409);
-            }
-        }
-
-        DB::beginTransaction();
-
-        try {
-
-            $account = $this->meterService->getAccount($payload['account_no']);
-
-            $account_no = $account->account_no;
-            $property_type_id = $account->property_type;
-
-            $present_reading = $payload['present_reading'];
-            $is_high_consumption = $payload['is_high_consumption'];
-            $reference_no = $payload['reference_no'] ?? null;
-
-            $computed = $this->meterService->create_breakdown([
-                'account_no' => $account_no,
-                'property_type_id' => $property_type_id,
-                'present_reading' => $present_reading,
-                'date' => $date,
-                'is_high_consumption' => $is_high_consumption,
-                'isReRead' => $isReRead,
-                'reference_no' => $reference_no
-            ]);
-
-            if ($computed['status'] == 'error') {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => $computed['message']
-                ], 400);
-            }
-
-            $amount = (float) $computed['bill']['amount'] + (float) $computed['bill']['penalty'];
-
-            $payload = [
-                'amount' => (float) $amount,
-                'reference_no' => $computed['bill']['reference_no'],
-                'customer' => [
-                    'account_number' => $account->account_no ?? '',
-                    'address' => $account->address ?? '',
-                    'email' => $account->user->email ?? '',
-                    'name' => $account->user->name ?? '',
-                    'phone_number' => $account->user->contact_no ?? '',
-                    'remark' => ''
-                ],
-            ];
-
-            $reference_no = $computed['bill']['reference_no'];
-
-            $response = $this->generatePaymentQR($reference_no, $payload);
-
-            if(!$response) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Failed to save this transaction. Please try again later.'
-                ], 500);
-            }   
-
-            session(['recent_reading' => [
-                'name' => $account->user->name ?? '',
-                'address' => $account->address ?? '',
-                'account_no' => $account->account_no ?? '',
-                'timestamp' => Carbon::now()
-            ]]);
-
-            DB::commit();
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Bill has been created, redirecting...',
-                'redirect_url' => route('reading.show', ['reference_no' => $reference_no]),
-                'data' => [
-                    'reference_no' => $reference_no,
-                    'amount' => $payload['amount'],
-                    'customer' => $payload['customer']
-                ]
-            ], 201);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Reading Store Error:', ['exception' => $e]);
-
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Error occurred: ' . $e->getMessage()
-            ], 500);
-        }
     }
 
     private function convertAmount(float $amount): string

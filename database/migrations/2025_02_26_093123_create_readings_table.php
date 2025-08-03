@@ -40,15 +40,18 @@ return new class extends Migration
             $table->string('reference_no');
             $table->string('bill_period_from');
             $table->string('bill_period_to');
-            $table->string('previous_unpaid')
+            $table->string('arrears')
                 ->nullable();
-            $table->string('total')
+            $table->string('basic_charge')
+                ->default(0);
+            $table->string('breakdown')
                 ->default(0);
             $table->string('discount')
                 ->default(0);
             $table->string('penalty')
                 ->default(0);
-            $table->string('amount');
+            $table->string('current_billing');
+            $table->string('amount_due');
             $table->string('amount_after_due')
                 ->default(0);
             $table->string('amount_paid')
@@ -68,6 +71,8 @@ return new class extends Migration
             $table->string('date_paid')
                 ->nullable();
             $table->string('due_date')
+                ->nullable();
+            $table->string('disconnection_date')
                 ->nullable();
             $table->string('payor_name')
                 ->nullable();
@@ -102,7 +107,7 @@ return new class extends Migration
                 ->nullable();
             $table->string('amount');
             $table->timestamps();
-        });
+        });        
     }
 
     /**

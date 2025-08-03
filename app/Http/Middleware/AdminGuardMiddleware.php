@@ -9,11 +9,14 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AdminGuardMiddleware
 {
-    public function handle(Request $request, Closure $next): Response
+   public function handle($request, Closure $next)
     {
-
         if (!Auth::guard('admins')->check()) {
-            return redirect()->route('auth.login')->with('error', 'Access denied. Admins only.');
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Unauthorized.'], 401);
+            }
+
+            return redirect()->route('auth.login');
         }
 
         return $next($request);

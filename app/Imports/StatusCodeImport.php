@@ -3,8 +3,6 @@
 namespace App\Imports;
 
 use App\Models\StatusCode;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\SkipsFailures;
@@ -49,7 +47,6 @@ class StatusCodeImport implements
         $row = array_map('trim', $row);
 
         try {
-
             StatusCode::updateOrCreate(
                 ['code' => $row['code']], 
                 [
@@ -57,7 +54,6 @@ class StatusCodeImport implements
                     'name' => $row['name']
                 ]
             );
-            
         } catch (\Exception $e) {
             Log::error('Import error in Status Codes Sheet', [
                 'error' => $e->getMessage(),
@@ -87,8 +83,6 @@ class StatusCodeImport implements
 
     public function getRowCounter()
     {
-        return $this->rowCounter -1;
+        return $this->rowCounter - 1;
     }
-    
-
 }

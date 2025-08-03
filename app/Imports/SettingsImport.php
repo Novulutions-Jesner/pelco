@@ -27,14 +27,11 @@ class SettingsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows, Sk
     public function collection(Collection $rows)
     {
         try {
-
             $data = [];
 
             foreach ($rows as $row) {
-
                 $key = strtoupper(trim($row['name'] ?? ''));
                 $value = trim($row['value'] ?? '');
-
 
                 if ($key === '' || $value === '') {
                     $this->skippedRows[] = "Row skipped: Empty value for $key.";
@@ -58,7 +55,6 @@ class SettingsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows, Sk
                         $data['penalty_percentage'] = $value;
                         break;
                 }
-
             }
 
             $this->rowCounter = count($data);
@@ -82,7 +78,7 @@ class SettingsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows, Sk
 
     public function getRowCounter()
     {
-        return $this->rowCounter; 
+        return $this->rowCounter;
     }
 
     public function getSkippedRows()

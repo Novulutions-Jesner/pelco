@@ -2,7 +2,8 @@
 
 namespace App\Imports;
 
-use App\Models\SeniorDiscount;
+use App\Models\CustomerPaymentDiscount;
+use App\Models\PaymentDiscount;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\SkipsFailures;
@@ -39,6 +40,7 @@ class SCDiscountImport implements
             'id_no'            => ['required'],
             'effectivity_date' => ['required'],
             'expired_date'     => ['required'],
+            'type'             => ['required'],
         ];
     }
 
@@ -48,6 +50,7 @@ class SCDiscountImport implements
             'id_no.required'            => 'Missing required field: id_no',
             'effectivity_date.required' => 'Missing required field: effectivity_date',
             'expired_date.required'     => 'Missing required field: expired_date',
+            'expired_date.required'     => 'Missing required field: type',
         ];
     }
 
@@ -61,25 +64,32 @@ class SCDiscountImport implements
             $idNo = $row['id_no'] ?? null;
             $effectiveDate = $this->parseDate($row['effectivity_date'] ?? null);
             $expiredDate = $this->parseDate($row['expired_date'] ?? null);
+            $type = $row['type'] ?? 1;
 
-            $existing = SeniorDiscount::where('account_no', $accountNo)->first();
+            $payment_discount = PaymentDiscount::where('id', $type)->first();
+
+            $existing = CustomerPaymentDiscount::where('account_no', $accountNo)->first();
 
             if ($existing) {
                 $existing->update([
-                    'id_no'          => $idNo,
-                    'effective_date' => $effectiveDate,
-                    'expired_date'   => $expiredDate,
+                    'payment_discount_id'   => $type,
+                    'id_no'                 => $idNo,
+                    'effective_date'        => $effectiveDate,
+                    'expired_date'          => $expiredDate,
+                    'amount'                => $payment_discount->amount
                 ]);
 
                 $this->skippedRows[] = "Row $rowNum skipped: Existing record updated.";
                 return null;
             }
 
-            return new SeniorDiscount([
-                'account_no'     => $accountNo,
-                'id_no'          => $idNo,
-                'effective_date' => $effectiveDate,
-                'expired_date'   => $expiredDate,
+            return new CustomerPaymentDiscount([
+                'payment_discount_id'   => $type,
+                'account_no'            => $accountNo,
+                'id_no'                 => $idNo,
+                'effective_date'        => $effectiveDate,
+                'expired_date'          => $expiredDate,
+                'amount'                => $payment_discount->amount
             ]);
 
         } catch (\Exception $e) {

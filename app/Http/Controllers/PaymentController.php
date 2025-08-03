@@ -6,6 +6,7 @@ use App\Imports\PreviousBillingImport;
 use App\Models\Bill;
 use App\Services\GenerateService;
 use App\Services\MeterService;
+use App\Services\BillService;
 use App\Services\ClientService;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -23,15 +24,18 @@ class PaymentController extends Controller
 {
 
     public $meterService;
+    public $billService;
     public $generateService;
     public $clientService;
 
-    public function __construct(MeterService $meterService, 
+    public function __construct(MeterService $meterService,
+        BillService $billService, 
         GenerateService $generateService,
         ClientService $clientService) {
         $this->meterService = $meterService;
         $this->generateService = $generateService;
         $this->clientService = $clientService;
+        $this->billService = $billService;
     }
 
     public function index(Request $request)
@@ -233,30 +237,19 @@ class PaymentController extends Controller
 
         }
 
-        $data = $this->meterService::getBill($reference_no);
+        $data = $this->billService->getReading($reference_no);
 
-        if(isset($data['status']) && $data['status'] == 'error') {
-            return redirect()->back()->with('alert', [
-                'status' => 'error',
-                'message' => $data['message']
-            ]);
-        }
-
-        if(!is_null($data['active_payment'])) {
-            return redirect()->route('payments.pay', ['reference_no' => $data['active_payment']['reference_no']]);
-        }
+        // if(!is_null($data['active_payment'])) {
+        //     return redirect()->route('payments.pay', ['reference_no' => $data['active_payment']['reference_no']]);
+        // }
 
         $url = env('NOVUPAY_URL') . '/payment/merchants/' . $reference_no;
 
         $qr_code = $this->generateService::qr_code($url, 80);
-
-        $amount = $data['current_bill']['amount'];
-        $assumed_penalty = $data['current_bill']['penalty'];
-        $assumed_amount_after_due = $amount + $assumed_penalty;
+    
 
         $data['company_information'] = $this->clientService->getInfo();
-        $data['current_bill']['assumed_penalty'] = $assumed_penalty;
-        $data['current_bill']['assumed_amount_after_due'] = $assumed_amount_after_due;
+        $data = json_decode(json_encode($data), true);
 
         return view('payments.pay', compact('data', 'reference_no', 'qr_code'));
 

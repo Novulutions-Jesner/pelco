@@ -22,9 +22,9 @@ $('.download-js').on('click', function() {
     canvasDownload(target, filename);
 });
 
-$('.print-js').on('click', function() {
-    window.print();
-});
+// $('.print-js').on('click', function() {
+//     window.print();
+// });
 
 $('.btn-navigate, .close-icon').on('click', function() {
     $('.header-navigation').toggleClass('active');

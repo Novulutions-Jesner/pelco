@@ -11,10 +11,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('senior_discount', function (Blueprint $table) {
+        Schema::create('customer_payment_discount', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('payment_discount_id')
+                ->constrained('payment_discount')
+                ->onCascade('delete');
             $table->string('account_no');
-            $table->string('id_no');
+            $table->string('id_no')->nullable();
+            $table->float('amount');
             $table->string('effective_date');
             $table->string('expired_date');
             $table->timestamps();

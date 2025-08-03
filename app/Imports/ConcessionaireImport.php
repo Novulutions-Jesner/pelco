@@ -7,52 +7,52 @@ use App\Models\UserAccounts;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
-use Maatwebsite\Excel\Concerns\SkipsFailures;
-use Maatwebsite\Excel\Concerns\SkipsOnFailure;
 use Maatwebsite\Excel\Concerns\ToModel;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
+use Maatwebsite\Excel\Concerns\SkipsFailures;
+use Maatwebsite\Excel\Concerns\SkipsOnFailure;
+use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
 
 class ConcessionaireImport implements 
-    ToModel, 
-    WithHeadingRow, 
-    WithValidation, 
-    SkipsEmptyRows, 
+    ToModel,
+    WithHeadingRow,
+    WithValidation,
+    SkipsEmptyRows,
     SkipsOnFailure,
     WithChunkReading
 {
     use SkipsFailures;
 
-    protected $skippedRows = [];
-    protected $rowCounter = 3;
+    protected array $skippedRows = [];
+    protected int $rowCounter = 3;
 
     public function rules(): array
     {
         return [
             'zone' => ['required'],
+            'name' => ['required'],
             'account_no' => [
                 function ($attribute, $value, $fail) {
                     if (empty($value)) {
-                        $fail("Missing required field: account no");
+                        $fail("Missing required field: account no.");
                         return;
                     }
 
                     if (DB::table('concessioner_accounts')->where('account_no', $value)->exists()) {
-                        $fail("account no `{$value}` has already been taken");
+                        $fail("Account no `{$value}` has already been taken.");
                     }
-                }
+                },
             ],
-            'name' => 'required',
         ];
     }
 
     public function customValidationMessages(): array
     {
         return [
-            'name.required' => 'Missing required field: name',
-            'zone.required' => 'Missing required field: zone',
+            'zone.required' => 'Missing required field: zone.',
+            'name.required' => 'Missing required field: name.',
         ];
     }
 
@@ -62,60 +62,71 @@ class ConcessionaireImport implements
         $row = array_map('trim', $row);
 
         try {
-
             $user = User::create([
                 'name'       => $row['name'],
                 'contact_no' => $row['contact_no'] ?? null,
             ]);
 
             if ($user) {
-                $property_type = $this->getPropertyType($row['rate_code']);
-                $timestamp = strtotime($row['date_connected']);
-                $date_connected = $timestamp !== false ? Carbon::createFromTimestamp($timestamp)->format('Y-m-d') : '';
-
                 UserAccounts::create([
                     'user_id'         => $user->id,
                     'zone'            => $row['zone'] ?? null,
                     'account_no'      => $row['account_no'] ?? null,
                     'address'         => $row['address'] ?? null,
-                    'property_type'   => $property_type,
+                    'property_type'   => $this->getPropertyType($row['rate_code'] ?? null),
                     'rate_code'       => $row['rate_code'] ?? null,
                     'status'          => $row['status'] ?? null,
                     'meter_brand'     => $row['meter_brand'] ?? null,
                     'meter_serial_no' => $row['meter_serial_no'] ?? null,
                     'sc_no'           => $row['sc_no'] ?? null,
-                    'date_connected'  => $date_connected,
+                    'date_connected'  => $this->formatDate($row['date_connected'] ?? null),
                     'sequence_no'     => $row['sequence_no'] ?? null,
                 ]);
             }
+
         } catch (\Exception $e) {
-            Log::error('Import error in Concessionaire Informations Sheet', [
-                'error' => $e->getMessage(),
-                'row'   => $row,
-                'trace' => $e->getTraceAsString(),
+            Log::error('ConcessionaireImport: Row import failed.', [
+                'row_number' => $rowNum,
+                'row_data'   => $row,
+                'error'      => $e->getMessage(),
             ]);
 
-            $this->skippedRows[] = "Row $rowNum skipped: Exception - " . $e->getMessage();
+            $this->skippedRows[] = "Row $rowNum skipped: " . $e->getMessage();
+        }
+
+        return null;
+    }
+
+    protected function formatDate(?string $date): ?string
+    {
+        if (empty($date)) {
+            return null;
+        }
+
+        try {
+            return \Carbon\Carbon::parse($date)->format('Y-m-d');
+        } catch (\Exception $e) {
             return null;
         }
     }
 
-    public function validateRow(array $row, $index)
+    protected function getPropertyType($rateCode): ?int
     {
-        if ($this->isRowEmpty($row)) {
-            return true; 
-        }
-        return null;
-    }
-
-    public function getPropertyType($rate_code)
-    {
-        return match((int) $rate_code) {
+        return match((int) $rateCode) {
             12 => 1,
-            22 => 2,
-            32 => 3,
-            42 => 4,
-            52 => 5,
+            13 => 2,
+            15 => 3,
+            16 => 4,
+            19 => 5,
+            22 => 6,
+            32 => 7,
+            34 => 8,
+            37 => 9,
+            38 => 10,
+            42 => 11,
+            63 => 12,
+            64 => 13,
+            67 => 14,
             default => null,
         };
     }
@@ -130,12 +141,12 @@ class ConcessionaireImport implements
         return 1000;
     }
 
-    public function getSkippedRows()
+    public function getSkippedRows(): array
     {
         return $this->skippedRows;
     }
 
-    public function getRowCounter()
+    public function getRowCounter(): int
     {
         return $this->rowCounter;
     }

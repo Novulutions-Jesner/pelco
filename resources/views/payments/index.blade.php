@@ -84,7 +84,6 @@
                                 <th>Account No</th>
                                 <th>Zone</th>
                                 <th>Billing Period</th>
-                                <th>Reading Date</th>
                                 <th>Bill Date</th>
                                 <th>Amount</th>
                                 <th>Due Date</th>
@@ -107,16 +106,11 @@
                                         @endif
                                     </td>
                                     <td>
-                                        {{ !empty($row->created_at)
-                                            ? \Carbon\Carbon::parse($row->created_at)->format('M d, Y')
-                                            : 'N/A' }}
-                                    </td>
-                                    <td>
                                         {{ !empty($row->bill_period_to)
                                             ? \Carbon\Carbon::parse($row->bill_period_to)->format('M d, Y')
                                             : 'N/A' }}
                                     </td>
-                                    <td>₱{{ number_format((float)($row->amount ?? 0), 2) }}</td>
+                                    <td>₱{{ number_format((float)($row->amount_due ?? 0), 2) }}</td>
                                     <td>
                                         {{ !empty($row->due_date)
                                             ? \Carbon\Carbon::parse($row->due_date)->format('M d, Y')

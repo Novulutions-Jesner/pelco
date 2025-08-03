@@ -26,7 +26,8 @@ class PaymentBreakdownSeeder extends Seeder
             ], [
                 'name' => 'Customer Deposits',
                 'type' => 'fixed',
-                'amount' => 0
+                'amount' => 0,
+                'is_deduction' => true
             ], [
                 'name' => 'Materials',
                 'type' => 'fixed',  
@@ -50,18 +51,10 @@ class PaymentBreakdownSeeder extends Seeder
             PaymentBreakdown::create($breakdown);
         }
 
-        PaymentBreakdownPenalty::create([
-            'due_from' => '1',
-            'due_to' => '*',
-            'amount_type' => 'percentage',
-            'amount' => 0.15
-        ]);
-
         PaymentDiscount::create([
             'name' => 'SC Discount',
-            'eligible' => 'senior',
             'type' => 'percentage',
-            'percentage_of' => 'basic_charge',
+            'maximum_of' => 30,
             'amount' => 0.05
         ]);
     }

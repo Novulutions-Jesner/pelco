@@ -32,20 +32,29 @@ Route::fallback(function () {
 Route::post('login', [LoginController::class, 'login']);
 Route::post('logout', [LoginController::class, 'logout']);
 
-Route::post('transaction/callback', [CallbackController::class, 'save'])
-    ->name('transaction.callback');
-Route::post('payment/status/{reference_no}', [CallbackController::class, 'status'])
-    ->name('transaction.status');
+// Route::post('transaction/callback', [CallbackController::class, 'save'])
+//     ->name('transaction.callback');
+// Route::post('payment/status/{reference_no}', [CallbackController::class, 'status'])
+//     ->name('transaction.status');
 
-Route::middleware('auth:sanctum')->group(function () {
+
+Route::middleware(['web', 'admin'])->group(function () {
     Route::prefix('inspection')->group(function () {
         Route::post('search', [InspectionController::class, 'search']);
         Route::post('update', [InspectionController::class, 'update']);
     });
 
     Route::prefix('meter')->group(function () {
-        Route::post('search', [MeterController::class, 'search']);
-        Route::post('reading', [MeterController::class, 'reading']);
+        Route::get('search', [MeterController::class, 'search'])
+            ->name('api.meter.search');
+        Route::post('reading', [MeterController::class, 'reading'])
+            ->name('api.meter.reading');
+        Route::get('re-reading', [MeterController::class, 'reading'])
+            ->name('api.meter.re-reading');
+        Route::get('bill/{reference_no}', [MeterController::class, 'bill'])
+            ->name('api.meter.bill');
+        Route::get('bill/previous/{account_no}', [MeterController::class, 'previous_bill'])
+            ->name('api.meter.previous_bill');
     });
 
     Route::prefix('reprint')->group(function () {

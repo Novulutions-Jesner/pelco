@@ -37,31 +37,26 @@
                                     </div>
                                     <div class="col-md-6 mb-3">
                                         <label for="search_by" class="form-label">Search By</label>
-                                        <select name="search_by" id="search_by" class="form-select dropdown-toggle">
+                                        <select name="search_by" id="search_by" class="form-select dropdown-toggle text-uppercase">
                                             <option value="name"> Name </option>
                                             <option value="account_no">Account No</option>
                                             <option value="meter_serial_no">Meter No</option>
+                                            <option value="read">Read Accounts</option>
+                                            <option value="unread">Unread Accounts</option>
                                         </select>
                                         @error('search_by')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
                                     </div>
-                                    <div class="col-md-12 mb-3">
-                                        <label for="search" class="form-label">Search</label>
-                                        <input type="text" name="search" id="search" class="form-control text-uppercase" placeholder="Tap to search...">
-                                        @error('search')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                        @enderror
+                                    <div class="search_parameter">
+                                        <div class="col-md-12 mb-3">
+                                            <label for="search" class="form-label">Search</label>
+                                            <input type="text" name="search" id="search" class="form-control text-uppercase" placeholder="Tap to search...">
+                                            @error('search')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @enderror
+                                        </div>
                                     </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="mt-3 mb-3">
-                            <div class="card">
-                                <div class="card-body">
-                                    <label for="targetDate" class="form-label">View Read or Unread Accounts</label>
-                                    <input type="month" name="targetDate" id="targetDate" class="form-control">
-                                    <button class="btn btn-primary mt-3 text-uppercase float-end px-4 fw-medium" id="showReadUnread" style="font-size: 14px; !important">Show</button>
                                 </div>
                             </div>
                         </div>
@@ -123,29 +118,314 @@
             }, 100);
         @endif
 
+
+        $(document).on('click', '#showReadUnread', function () {
+            const $btn = $(this);
+            const originalText = $btn.text();
+            const monthYear = $('#targetDate').val();
+
+            if (monthYear == '') {
+                alert('error', 'No month selected');
+                return;
+            }
+
+            $btn.text('Please wait...').prop('disabled', true);
+
+            const date = new Date(`${monthYear}-01`);
+            const formattedMonthYear = date.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+            $.get('{{ route(Route::currentRouteName()) }}', {
+                targetDate: monthYear,
+                isGetReadUnread: true
+            }, function (response) {
+                $('#readUnreadModal').remove();
+
+                const modalHtml = `
+                    <div class="modal fade" id="readUnreadModal" tabindex="-1" aria-labelledby="readUnreadModalLabel" aria-hidden="true">
+                        <div class="modal-dialog modal-lg">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">View Read and Unread For ${formattedMonthYear}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <ul class="nav nav-pills" id="readUnreadTabs" role="tablist">
+                                        <li class="nav-item" role="presentation">
+                                            <button class="nav-link text-uppercase px-4 active" id="unread-tab" data-bs-toggle="tab" data-bs-target="#unread" type="button" role="tab">Unread</button>
+                                        </li>
+                                        <li class="nav-item" role="presentation">
+                                            <button class="nav-link text-uppercase px-4" id="read-tab" data-bs-toggle="tab" data-bs-target="#read" type="button" role="tab">Read</button>
+                                        </li>
+                                    </ul>
+                                    <div class="tab-content mt-3">
+                                        <div class="tab-pane fade show active" id="unread" role="tabpanel">
+                                            <div id="unread-list" style="max-height: 600px; overflow-y: auto;"></div>
+                                        </div>
+                                        <div class="tab-pane fade" id="read" role="tabpanel">
+                                            <div id="read-list" style="max-height: 600px; overflow-y: auto;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+
+                $('body').append(modalHtml);
+
+                function renderAccountCards(data) {
+                    if (!data.length) {
+                        return '<div class="text-muted text-center py-3 text-uppercase">No records found.</div>';
+                    }
+
+                    return data.map(item => `
+                        <div class="card mb-2 shadow-sm">
+                            <div class="card-body p-3">
+                                <h6 class="card-title mb-1"><strong>${item.name}</strong></h6>
+                                <p class="mb-1"><strong>Account No:</strong> ${item.account_no}</p>
+                                <p class="mb-1"><strong>Address:</strong> ${item.address}</p>
+                                <p class="mb-0"><strong>Meter No:</strong> ${item.meter_no}</p>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                $('#unread-list').html(renderAccountCards(response.unread || []));
+                $('#read-list').html(renderAccountCards(response.read || []));
+
+                const modal = new bootstrap.Modal(document.getElementById('readUnreadModal'));
+                modal.show();
+            }).always(function () {
+                $btn.text(originalText).prop('disabled', false);
+            });
+        });
+
+        $(document).on('click', '.account-card', function () {
+
+            const account = $(this).data('account');
+            selectedAccountNo = account.account_no;
+
+            $('#accountAlert').empty();
+
+            $.get(`{{ route('api.meter.previous_bill', 'account_no') }}`.replace('account_no', selectedAccountNo), {}, function (response) {
+                console.log(response);
+                
+                const reading = response.reading ?? {}; 
+
+                console.log(reading);
+
+                const previousReading = parseFloat(reading.present_reading ?? 0);
+                const suggestedNextMonth = response.reading_month ?? '';
+                const sc_expired_date = reading.sc_expired_date ?? null;
+            
+                $('#accountModal .modal-title').html('Proceed Reading');
+
+                let modalContent = `
+                    <p class="mb-1"><strong class="text-uppercase">Account No:</strong> ${account.account_no}</p>
+                    <p class="mb-1"><strong class="text-uppercase">Name:</strong> ${account.user?.name ?? 'N/A'}</p>
+                    <p class="mb-1"><strong class="text-uppercase">Address:</strong> ${account.address ?? 'N/A'}</p>
+                    `
+                    if(sc_expired_date != null) {
+                        modalContent += `<div class="text-uppercase fw-bold mt-3  text-center py-2 px-3 alert alert-warning">Senior citizen discount will be expired on ${sc_expired_date}</div`
+                    }
+                modalContent+=`
+                    <hr>
+                    <div class="row mt-3">
+                        @if(env('IS_TEST_READING')) 
+                            <div class="col-md-12 mb-3">
+                                <label for="reading_month" class="form-label">Reading Month</label>
+                                <input type="date" class="form-control h-extend" id="reading_month" name="reading_month" value="${suggestedNextMonth}" placeholder="########">
+                            </div>
+                        @endif
+                        <div class="col-md-12 mb-3">
+                            <label for="present_reading" class="form-label">Present Reading</label>
+                            <input type="number" class="form-control h-extend" id="present_reading" value="0" placeholder="########">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="previous_reading" class="form-label">Previous Reading</label>
+                            <input type="text" class="form-control restricted h-extend" id="previous_reading" value="${previousReading}" readonly>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="consumption" class="form-label">Consumption</label>
+                            <input type="text" class="form-control restricted h-extend" id="consumption" value="0" readonly>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label d-block">Mark as High Consumption</label>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="is_high_consumption" id="is_high_consumption_yes" value="yes">
+                                <label class="form-check-label" for="is_high_consumption_yes">Yes</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="is_high_consumption" id="is_high_consumption_no" value="no" checked>
+                                <label class="form-check-label" for="is_high_consumption_no">No</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-end mt-4">
+                        <button type="button" class="btn btn-primary px-5 py-3 text-uppercase fw-bold d-none" id="proceedReading">Proceed</button>
+                    </div>
+                `;
+                $('#accountModalBody').html(modalContent);
+                $('#accountModal').modal('show');
+            });
+        });
+
+        $(document).on('input', '#present_reading', function () {
+            const present = parseFloat($(this).val()) || 0;
+            const previous = parseFloat($('#previous_reading').val()) || 0;
+            const consumption = Math.max(present - previous, 0);
+            
+            $('#consumption').val(consumption);
+
+            $('#proceedReading').removeClass('d-none');
+        });
+
+        $(document).on('click', '#present_reading', function() {
+            $(this).val('');
+        });
+
+        $(document).on('click', '#proceedReading', function () {
+            const presentReading = $('#present_reading').val();
+            const previousReading = $('#previous_reading').val();
+            const readingMonth = $('#reading_month').val();
+            const is_high_consumption = $('input[name="is_high_consumption"]:checked').val();
+
+            if (!selectedAccountNo) {
+                alert('error', 'Account number is missing.');
+                return;
+            }
+
+            const postData = {
+                reading_month: readingMonth,
+                account_no: selectedAccountNo,
+                previous_reading: previousReading,
+                present_reading: presentReading,
+                is_high_consumption: is_high_consumption,
+                isReRead: isReRead,
+            };
+
+            $.ajax({
+                url: '{{ route("api.meter.reading") }}',
+                type: 'POST',
+                data: JSON.stringify(postData),
+                contentType: 'application/json',
+                headers: {
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                success: function (response) {
+                    alert(response.status, response.message);
+                    $('#accountModal').modal('hide');
+                    if (response.redirect_url) {
+                        fetchRecentReading(recentReading);
+                        setTimeout(() => {
+                            window.open(
+                                response.redirect_url,
+                                'popupWindow',
+                                'width=800,height=800,resizable=no,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no'
+                            );
+                        }, 2000);
+                    } else {
+                        offset = 0;
+                        hasMoreData = true;
+                        fetchAccountData();
+                    }
+                },
+                error: function (xhr) {
+                    let errorMsg = 'An error occurred.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMsg = xhr.responseJSON.message;
+                    }
+                    alert('error', errorMsg);
+                }
+            });
+        });
+
+        $(document).on('click', '#clearRecent', function() {
+            $.post('{{ route(Route::currentRouteName()) }}', {
+                isClearRecent: true,
+                _token: '{{ csrf_token() }}'
+            }, function(response) {
+            }).fail(function(xhr) {
+                console.error('Failed to fetch recent reading:', xhr);
+            }).done(function() {
+                fetchRecentReading();
+            });
+        });
+
+        $(document).on('change', '#zone_no, #filter, #search_by', function () {
+            const searchBy = $('#search_by').val();
+
+            if (searchBy === 'read' || searchBy === 'unread') {
+                $('.search_parameter').html(
+                    `
+                    <div class="col-md-12 mb-3">
+                        <label for="search" class="form-label">Month</label>
+                        <input type="month" name="search" id="search" class="form-control text-uppercase" placeholder="Tap to search...">
+                        @error('search')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    `
+                );
+            } else {
+                $('.search_parameter').html(`
+                    <div class="col-md-12 mb-3">
+                        <label for="search" class="form-label">Search</label>
+                        <input type="text" name="search" id="search" class="form-control text-uppercase" placeholder="Tap to search...">
+                        @error('search')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                `);
+            }
+
+            offset = 0;
+            hasMoreData = true;
+            fetchAccountData();
+        });
+
+        $(document).on('keyup change', '#search', function () {
+            clearTimeout($.data(this, 'timer'));
+            const wait = setTimeout(() => {
+                offset = 0;
+                hasMoreData = true;
+                fetchAccountData();
+            }, 400);
+            $(this).data('timer', wait);
+        });
+
+        $('.concessionaire-list').on('scroll', function () {
+            const $list = $(this);
+            if ($list.scrollTop() + $list.innerHeight() >= $list[0].scrollHeight - 20) {
+                fetchAccountData(true);
+            }
+        });
+
         checkIsReRead();            
+        fetchAccountData();
+        fetchRecentReading();
+
 
         function checkIsReRead() {
 
             if(isReRead == 'true') {
-                $.get('{{ route(Route::currentRouteName()) }}', {
+                $.get(`{{ route('api.meter.bill', 'reference_no') }}`.replace('reference_no', reference_no), {
                     reference_no: reference_no,
                     isReRead: isReRead,
                 }, function (response) {
-                    selectedAccountNo = response.account_no;
-                    const previousReading = parseFloat(response.previous_reading ?? 0);
-                    const presentReading = parseFloat(response.present_reading ?? 0);
-                    const consumption = parseFloat(response.consumption ?? 0);
-                    const suggestedNextMonth = response.suggestedNextMonth;
+                    selectedAccountNo = response.client.account_no;
+                    const previousReading = parseFloat(response.bill.previous_reading ?? 0);
+                    const presentReading = parseFloat(response.bill.present_reading ?? 0);
+                    const consumption = parseFloat(response.bill.consumption ?? 0);
+                    const suggestedNextMonth = response.bill.created_at;
                     const sc_expired_date = response.sc_expired_date;
-                    const isHighConsumption = response.isHighConsumption ? true : false;
+                    const isHighConsumption = response.bill.isHighConsumption ? true : false;
 
                     $('#accountModal .modal-title').html('Proceed Re-Reading');
 
                     let modalContent = `
-                        <p class="mb-1"><strong class="text-uppercase">Account No:</strong> ${response.account_no}</p>
-                        <p class="mb-1"><strong class="text-uppercase">Name:</strong> ${response.name ?? 'N/A'}</p>
-                        <p class="mb-1"><strong class="text-uppercase">Address:</strong> ${response.address ?? 'N/A'}</p>
+                        <p class="mb-1"><strong class="text-uppercase">Account No:</strong> ${response.client.account_no}</p>
+                        <p class="mb-1"><strong class="text-uppercase">Name:</strong> ${response.client.name ?? 'N/A'}</p>
+                        <p class="mb-1"><strong class="text-uppercase">Address:</strong> ${response.client.address ?? 'N/A'}</p>
                         `
                         if(sc_expired_date != null) {
                             modalContent += `<div class="text-uppercase fw-bold mt-3  text-center py-2 px-3 alert alert-warning">Senior citizen discount will be expired on ${sc_expired_date}</div`
@@ -183,8 +463,9 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="text-end mt-4">
-                            <button type="button" class="btn btn-primary px-5 py-3 text-uppercase fw-bold" id="proceedButton">Proceed</button>
+                        <div class="d-flex justify-content-between text-end mt-4">
+                            <a href="{{ route('reading.index') }}" class="btn btn-secondary px-5 py-3 text-uppercase fw-bold">Cancel</a>
+                            <button type="button" class="btn btn-primary px-5 py-3 text-uppercase fw-bold" id="proceedReading">Proceed</button>
                         </div>
                     `;
                     $('#accountModalBody').html(modalContent);
@@ -217,7 +498,7 @@
             const searchBy = $('#search_by').val();
             const search = $('#search').val();
 
-            $.get('{{ route(Route::currentRouteName()) }}', {
+            $.get('{{ route("api.meter.search") }}', {
                 zone,
                 filter,
                 search_by: searchBy,
@@ -367,273 +648,6 @@
             $('#recent-reading-container').html(card);
         }
 
-        $(document).on('click', '#showReadUnread', function () {
-            const $btn = $(this);
-            const originalText = $btn.text();
-            const monthYear = $('#targetDate').val();
-
-            if (monthYear == '') {
-                alert('error', 'No month selected');
-                return;
-            }
-
-            $btn.text('Please wait...').prop('disabled', true);
-
-            const date = new Date(`${monthYear}-01`);
-            const formattedMonthYear = date.toLocaleString('default', { month: 'long', year: 'numeric' });
-
-            $.get('{{ route(Route::currentRouteName()) }}', {
-                targetDate: monthYear,
-                isGetReadUnread: true
-            }, function (response) {
-                $('#readUnreadModal').remove();
-
-                const modalHtml = `
-                    <div class="modal fade" id="readUnreadModal" tabindex="-1" aria-labelledby="readUnreadModalLabel" aria-hidden="true">
-                        <div class="modal-dialog modal-lg">
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <h5 class="modal-title">View Read and Unread For ${formattedMonthYear}</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <ul class="nav nav-pills" id="readUnreadTabs" role="tablist">
-                                        <li class="nav-item" role="presentation">
-                                            <button class="nav-link text-uppercase px-4 active" id="unread-tab" data-bs-toggle="tab" data-bs-target="#unread" type="button" role="tab">Unread</button>
-                                        </li>
-                                        <li class="nav-item" role="presentation">
-                                            <button class="nav-link text-uppercase px-4" id="read-tab" data-bs-toggle="tab" data-bs-target="#read" type="button" role="tab">Read</button>
-                                        </li>
-                                    </ul>
-                                    <div class="tab-content mt-3">
-                                        <div class="tab-pane fade show active" id="unread" role="tabpanel">
-                                            <div id="unread-list" style="max-height: 600px; overflow-y: auto;"></div>
-                                        </div>
-                                        <div class="tab-pane fade" id="read" role="tabpanel">
-                                            <div id="read-list" style="max-height: 600px; overflow-y: auto;"></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>`;
-
-                $('body').append(modalHtml);
-
-                function renderAccountCards(data) {
-                    if (!data.length) {
-                        return '<div class="text-muted text-center py-3 text-uppercase">No records found.</div>';
-                    }
-
-                    return data.map(item => `
-                        <div class="card mb-2 shadow-sm">
-                            <div class="card-body p-3">
-                                <h6 class="card-title mb-1"><strong>${item.name}</strong></h6>
-                                <p class="mb-1"><strong>Account No:</strong> ${item.account_no}</p>
-                                <p class="mb-1"><strong>Address:</strong> ${item.address}</p>
-                                <p class="mb-0"><strong>Meter No:</strong> ${item.meter_no}</p>
-                            </div>
-                        </div>
-                    `).join('');
-                }
-
-                $('#unread-list').html(renderAccountCards(response.unread || []));
-                $('#read-list').html(renderAccountCards(response.read || []));
-
-                const modal = new bootstrap.Modal(document.getElementById('readUnreadModal'));
-                modal.show();
-            }).always(function () {
-                $btn.text(originalText).prop('disabled', false);
-            });
-        });
-
-        $(document).on('click', '.account-card', function () {
-
-            const account = $(this).data('account');
-            selectedAccountNo = account.account_no;
-
-            $('#accountAlert').empty();
-
-            $.get('{{ route(Route::currentRouteName()) }}', {
-                account_no: account.account_no,
-                isGetPrevious: true,
-            }, function (response) {
-                const previousReading = parseFloat(response.previous_reading ?? 0);
-                const suggestedNextMonth = response.suggestedNextMonth;
-                const sc_expired_date = response.sc_expired_date;
-            
-                $('#accountModal .modal-title').html('Proceed Reading');
-
-                let modalContent = `
-                    <p class="mb-1"><strong class="text-uppercase">Account No:</strong> ${account.account_no}</p>
-                    <p class="mb-1"><strong class="text-uppercase">Name:</strong> ${account.user?.name ?? 'N/A'}</p>
-                    <p class="mb-1"><strong class="text-uppercase">Address:</strong> ${account.address ?? 'N/A'}</p>
-                    `
-                    if(sc_expired_date != null) {
-                        modalContent += `<div class="text-uppercase fw-bold mt-3  text-center py-2 px-3 alert alert-warning">Senior citizen discount will be expired on ${sc_expired_date}</div`
-                    }
-                modalContent+=`
-                    <hr>
-                    <div class="row mt-3">
-                        @if(env('IS_TEST_READING')) 
-                            <div class="col-md-12 mb-3">
-                                <label for="reading_month" class="form-label">Reading Month</label>
-                                <input type="date" class="form-control h-extend" id="reading_month" name="reading_month" value="${suggestedNextMonth}" placeholder="########">
-                            </div>
-                        @endif
-                        <div class="col-md-12 mb-3">
-                            <label for="present_reading" class="form-label">Present Reading</label>
-                            <input type="number" class="form-control h-extend" id="present_reading" value="0" placeholder="########">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="previous_reading" class="form-label">Previous Reading</label>
-                            <input type="text" class="form-control restricted h-extend" id="previous_reading" value="${previousReading}" readonly>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="consumption" class="form-label">Consumption</label>
-                            <input type="text" class="form-control restricted h-extend" id="consumption" value="0" readonly>
-                        </div>
-                        <div class="col-md-12 mb-3">
-                            <label class="form-label d-block">Mark as High Consumption</label>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="is_high_consumption" id="is_high_consumption_yes" value="yes">
-                                <label class="form-check-label" for="is_high_consumption_yes">Yes</label>
-                            </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="is_high_consumption" id="is_high_consumption_no" value="no" checked>
-                                <label class="form-check-label" for="is_high_consumption_no">No</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="text-end mt-4">
-                        <button type="button" class="btn btn-primary px-5 py-3 text-uppercase fw-bold d-none" id="proceedButton">Proceed</button>
-                    </div>
-                `;
-                $('#accountModalBody').html(modalContent);
-                $('#accountModal').modal('show');
-            });
-        });
-
-        $(document).on('input', '#present_reading', function () {
-            const present = parseFloat($(this).val()) || 0;
-            const previous = parseFloat($('#previous_reading').val()) || 0;
-            const consumption = Math.max(present - previous, 0);
-            
-            $('#consumption').val(consumption);
-
-            $('#proceedButton').removeClass('d-none');
-
-
-            // if (present > 0 && present > previous) {
-            //     $('#proceedButton').removeClass('d-none');
-            // } else {
-            //     $('#proceedButton').addClass('d-none');
-            // }
-        });
-
-        $(document).on('click', '#present_reading', function() {
-            $(this).val('');
-        });
-
-        $(document).on('click', '#proceedButton', function () {
-            const presentReading = $('#present_reading').val();
-            const previousReading = $('#previous_reading').val();
-            const readingMonth = $('#reading_month').val();
-            const is_high_consumption = $('input[name="is_high_consumption"]:checked').val();
-
-            if (!selectedAccountNo) {
-                alert('error', 'Account number is missing.');
-                return;
-            }
-
-            // if (!presentReading || isNaN(presentReading) || Number(presentReading) <= Number(previousReading)) {
-            //     alert('error', 'Present reading must be greater than previous reading.');
-            //     return;
-            // }
-
-            const postData = {
-                reading_month: readingMonth,
-                account_no: selectedAccountNo,
-                previous_reading: previousReading,
-                present_reading: presentReading,
-                is_high_consumption: is_high_consumption,
-                isReRead: isReRead,
-                reference_no: reference_no,
-            };
-
-            $.ajax({
-                url: '{{ route("reading.store") }}',
-                type: 'POST',
-                data: JSON.stringify(postData),
-                contentType: 'application/json',
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                },
-                success: function (response) {
-                    alert(response.status, response.message);
-                    $('#accountModal').modal('hide');
-                    if (response.redirect_url) {
-                        fetchRecentReading(recentReading);
-                        setTimeout(() => {
-                            window.open(
-                                response.redirect_url,
-                                'popupWindow',
-                                'width=800,height=800,resizable=no,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no'
-                            );
-                        }, 2000);
-                    } else {
-                        offset = 0;
-                        hasMoreData = true;
-                        fetchAccountData();
-                    }
-                },
-                error: function (xhr) {
-                    let errorMsg = 'An error occurred.';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        errorMsg = xhr.responseJSON.message;
-                    }
-                    alert('error', errorMsg);
-                }
-            });
-        });
-
-        $(document).on('click', '#clearRecent', function() {
-            $.post('{{ route(Route::currentRouteName()) }}', {
-                isClearRecent: true,
-                _token: '{{ csrf_token() }}'
-            }, function(response) {
-            }).fail(function(xhr) {
-                console.error('Failed to fetch recent reading:', xhr);
-            }).done(function() {
-                fetchRecentReading();
-            });
-        });
-
-        $('#zone_no, #filter, #search_by').on('change', function () {
-            offset = 0;
-            hasMoreData = true;
-            fetchAccountData();
-        });
-
-        $('#search').on('keyup', function () {
-            clearTimeout($.data(this, 'timer'));
-            const wait = setTimeout(() => {
-                offset = 0;
-                hasMoreData = true;
-                fetchAccountData();
-            }, 400);
-            $(this).data('timer', wait);
-        });
-
-        $('.concessionaire-list').on('scroll', function () {
-            const $list = $(this);
-            if ($list.scrollTop() + $list.innerHeight() >= $list[0].scrollHeight - 20) {
-                fetchAccountData(true);
-            }
-        });
-
-        fetchAccountData();
-        fetchRecentReading();
     });
 </script>
 @endsection

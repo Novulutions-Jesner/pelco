@@ -53,7 +53,6 @@ class TechnicianAccountImport implements
         $row = array_map('trim', $row);
 
         try {
-
             $zones = json_encode(explode(',', $row['zone_assigned']));
 
             Admin::updateOrCreate(
@@ -67,7 +66,6 @@ class TechnicianAccountImport implements
                     'password' => bcrypt($row['password'])
                 ]
             );
-            
         } catch (\Exception $e) {
             Log::error('Import error in Status Codes Sheet', [
                 'error' => $e->getMessage(),
@@ -99,6 +97,4 @@ class TechnicianAccountImport implements
     {
         return $this->rowCounter;
     }
-    
-
 }

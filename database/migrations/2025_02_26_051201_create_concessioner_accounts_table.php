@@ -29,7 +29,8 @@ return new class extends Migration
             $table->string('meter_serial_no')
                 ->nullable();
             $table->string('sc_no');
-            $table->string('date_connected');
+            $table->string('date_connected')
+                ->nullable();
             $table->string('sequence_no');
             $table->string('meter_type')
                 ->nullable();

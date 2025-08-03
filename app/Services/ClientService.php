@@ -17,40 +17,92 @@ class ClientService {
         return ClientInformations::first()->toArray() ?? [];
     }
 
-    public static function getData($id = null, $zone = null, $search = null)
-    {
+    // public static function getData($id = null, $zone = null, $search = null)
+    // {
 
-        if (!is_null($id)) {
-            return User::with(['accounts.sc_discount', 'accounts.property_types'])
-                ->where('id', $id)
-                ->first();
+    //     if (!is_null($id)) {
+    //         return User::with(['accounts.sc_discount', 'accounts.property_types'])
+    //             ->where('id', $id)
+    //             ->first();
+    //     }
+
+    //     $isAllZone = $zone === 'all';
+
+    //     return User::with(['accounts.property_types'])
+    //         ->withCount('accounts')
+    //         ->where('isActive', true)
+    //         ->when(!empty($zone) && !$isAllZone, function ($query) use ($zone) {
+    //             $query->whereHas('accounts', function ($subQuery) use ($zone) {
+    //                 $subQuery->where('zone', 'like', '%' . $zone . '%');
+    //             });
+    //         })
+    //         ->when(!empty($search['value']) && !empty($search['parameter']), function ($query) use ($search) {
+    //             $query->where(function ($q) use ($search) {
+    //                 foreach ($search['parameter'] as $param) {
+    //                     if (in_array($param, ['name'])) {
+    //                         $q->orWhere($param, 'like', '%' . $search['value'] . '%');
+    //                     } elseif (in_array($param, ['account_no', 'address'])) {
+    //                         $q->orWhereHas('accounts', function ($subQ) use ($param, $search) {
+    //                             $subQ->where($param, 'like', '%' . $search['value'] . '%');
+    //                         });
+    //                     }
+    //                 }
+    //             });
+    //         })
+    //         ->get();
+    // }
+
+    public function getData(array $filter)
+    {
+        $query = UserAccounts::with('user');
+
+        if (!empty($filter['zone']) && strtolower($filter['zone']) !== 'all') {
+            $query->where('account_no', 'like', "{$filter['zone']}%");
         }
 
-        $isAllZone = $zone === 'all';
+        if (!empty($filter['search']) && !empty($filter['search_by'])) {
+            $search = $filter['search'];
+            $searchBy = strtolower($filter['search_by']);
 
-        return User::with(['accounts.property_types'])
-            ->withCount('accounts')
-            ->where('isActive', true)
-            ->when(!empty($zone) && !$isAllZone, function ($query) use ($zone) {
-                $query->whereHas('accounts', function ($subQuery) use ($zone) {
-                    $subQuery->where('zone', 'like', '%' . $zone . '%');
-                });
-            })
-            ->when(!empty($search['value']) && !empty($search['parameter']), function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    foreach ($search['parameter'] as $param) {
-                        if (in_array($param, ['name'])) {
-                            $q->orWhere($param, 'like', '%' . $search['value'] . '%');
-                        } elseif (in_array($param, ['account_no', 'address'])) {
-                            $q->orWhereHas('accounts', function ($subQ) use ($param, $search) {
-                                $subQ->where($param, 'like', '%' . $search['value'] . '%');
-                            });
-                        }
+            switch ($searchBy) {
+                case 'all':
+                    $query->where(function ($q) use ($search) {
+                        $q->where('account_no', 'like', "%{$search}%")
+                        ->orWhere('meter_serial_no', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn($uq) => $uq->where('name', 'like', "%{$search}%"));
+                    });
+                    break;
+
+                case 'account_no':
+                case 'meter_serial_no':
+                    $query->where($searchBy, 'like', "%{$search}%");
+                    break;
+
+                case 'name':
+                    $query->whereHas('user', fn($q) => $q->where('name', 'like', "%{$search}%"));
+                    break;
+
+                case 'read':
+                case 'unread':
+                    $date = strtotime($search);
+                    if ($date) {
+                        $year = date('Y', $date);
+                        $month = date('m', $date);
+                        $relation = $searchBy === 'read' ? 'whereHas' : 'whereDoesntHave';
+                        $query->$relation('readings', fn($q) =>
+                            $q->whereYear('created_at', $year)->whereMonth('created_at', $month)
+                        );
                     }
-                });
-            })
-            ->get();
+                    break;
+            }
+        }
+
+        $limit = isset($filter['filter']) && is_numeric($filter['filter']) ? (int) $filter['filter'] : 50;
+
+        return $query->limit($limit)->get()->toArray();
     }
+
+
 
     public static function getStatusCode()
     {

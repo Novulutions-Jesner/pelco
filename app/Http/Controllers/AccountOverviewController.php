@@ -74,13 +74,13 @@ class AccountOverviewController extends Controller
         if ($reference_no) {
             $data = $this->meterService::getBill($reference_no);
             $amount = $data['current_bill']['amount'];
-            $assumed_penalty = $data['current_bill']['penalty'];
+            $assumed_penalty = $amount * 0.15;
             $assumed_amount_after_due = $amount + $assumed_penalty;
 
             $data['company_information'] = $this->clientService->getInfo();
             $data['current_bill']['assumed_penalty'] = $assumed_penalty;
             $data['current_bill']['assumed_amount_after_due'] = $assumed_amount_after_due;
-            
+
             if (!$data) {
                 return redirect()->route('reading.index')->with('alert', [
                     'status' => 'error',

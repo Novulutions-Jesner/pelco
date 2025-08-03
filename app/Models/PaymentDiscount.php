@@ -10,12 +10,6 @@ class PaymentDiscount extends Model
     use HasFactory;
 
     protected $table = 'payment_discount';
-    protected $fillable = [
-        'name',
-        'eligible',
-        'type',
-        'percentage_of',
-        'amount'
-    ];
+    protected $guarded = ['id', 'created_at', 'updated_at'];
 
 }

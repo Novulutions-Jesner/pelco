@@ -5,37 +5,36 @@ namespace App\Imports;
 use App\Models\PropertyTypes;
 use App\Models\BaseRate;
 use App\Models\Rates;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
-use Maatwebsite\Excel\Concerns\SkipsFailures;
-use Maatwebsite\Excel\Concerns\SkipsOnFailure;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\ToModel;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
+use Maatwebsite\Excel\Concerns\SkipsFailures;
+use Maatwebsite\Excel\Concerns\SkipsOnFailure;
+use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
 
-class RateCodesImport implements 
-    ToModel, 
-    WithHeadingRow, 
-    WithValidation, 
-    SkipsEmptyRows, 
+class RateCodesImport implements
+    ToModel,
+    WithHeadingRow,
+    WithValidation,
+    SkipsEmptyRows,
     SkipsOnFailure,
     WithChunkReading
 {
     use SkipsFailures;
 
-    protected $skippedRows = [];
-    protected $rowCounter = 3;
-    protected $sheetName; 
+    protected array $skippedRows = [];
+    protected int $rowCounter = 3;
+    protected string $sheetName;
 
-    public function __construct($sheetName = 'Unknown Sheet')
+    public function __construct(string $sheetName = 'Unknown Sheet')
     {
-        $this->sheetName = $sheetName; 
+        $this->sheetName = $sheetName;
     }
 
-     public function rules(): array
+    public function rules(): array
     {
         return [
             'rate_code' => ['required'],
@@ -56,87 +55,65 @@ class RateCodesImport implements
             'rate_code.required' => 'Missing required field: rate_code',
             'name.required'      => 'Missing required field: name',
             'rate.required'      => 'Missing required field: rate',
-            '0_10.required'      => 'Missing required field: 0-10',
-            '11_20.required'     => 'Missing required field: 11-20',
-            '21_30.required'     => 'Missing required field: 21-30',
-            '31_40.required'     => 'Missing required field: 31-40',
-            '41_50.required'     => 'Missing required field: 41-50',
-            '51_60.required'     => 'Missing required field: 51-60',
+            '*.required'         => 'One or more cumulative range fields are missing.',
+            '*.numeric'          => 'Cumulative fields must be numeric.',
         ];
     }
 
     public function model(array $row)
     {
-
         $rowNum = $this->rowCounter++;
         $row = array_map('trim', $row);
 
         try {
-
             $property = PropertyTypes::updateOrCreate(
-                ['rate_code' => $row['rate_code']], 
-                [
-                    'rate_code' => $row['rate_code'], 
-                    'name' => $row['name'], 
-                ]  
+                ['rate_code' => $row['rate_code']],
+                ['name' => $row['name']]
             );
 
-            $base_rate = BaseRate::updateOrCreate(
+            $baseRate = BaseRate::updateOrCreate(
                 ['property_type_id' => $property->id],
                 ['rate' => $row['rate']]
             );
 
             foreach ($row as $key => $value) {
                 if (str_contains($key, '_')) {
-                    $this->compute($property, $base_rate, $key, $value);
+                    $this->computeRateSteps($property->id, $baseRate->rate, $key, $value);
                 }
             }
-            
+
         } catch (\Exception $e) {
-            Log::error('Import error in ConcessionaireImport', [
+            Log::error('RateCodesImport: Failed to import row', [
+                'sheet' => $this->sheetName,
+                'row' => $row,
                 'error' => $e->getMessage(),
-                'row'   => $row,
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            $this->skippedRows[] = "Row $rowNum skipped: Exception - " . $e->getMessage();
-            return null;
+            $this->skippedRows[] = "Row $rowNum skipped: " . $e->getMessage();
         }
+
+        return null;
     }
 
-    public function compute($property, $base_rate, $range, $cum_charge)
+    protected function computeRateSteps(int $propertyTypeId, float $baseRate, string $range, float|string $charge)
     {
         [$from, $to] = explode('_', $range);
+        $from = (int) $from;
+        $to = (int) $to;
+        $charge = (float) $charge;
 
-        if($from === '0') {
-            for ($i = (int)$from; $i <= (int)$to; $i++) {
+        for ($cuM = $from; $cuM <= $to; $cuM++) {
+            $previousAmount = Rates::where('property_types_id', $propertyTypeId)
+                ->where('cu_m', $cuM - 1)
+                ->value('amount') ?? 0;
 
-                $amount = $base_rate->rate;
+            $amount = $from === 0 ? $baseRate : $previousAmount + $charge;
 
-                Rates::updateOrCreate([
-                    'property_types_id' => $property->id,
-                    'cu_m' => $i,
-                ], [
-                    'charge' => $cum_charge,
-                    'amount' => $amount
-                ]);
-            }
-        } else {
-            for ($i = (int)$from; $i <= (int)$to; $i++) {
-                $prevAmount = Rates::where('property_types_id', $property->id)
-                    ->where('cu_m', $i - 1)
-                    ->value('amount') ?? 0;
-
-                $amount = $prevAmount + $cum_charge;
-
-                Rates::updateOrCreate([
-                    'property_types_id' => $property->id,
-                    'cu_m' => $i,
-                ], [
-                    'charge' => $cum_charge,
-                    'amount' => $amount
-                ]);
-            }
+            Rates::updateOrCreate(
+                ['property_types_id' => $propertyTypeId, 'cu_m' => $cuM],
+                ['charge' => $charge, 'amount' => $amount]
+            );
         }
     }
 
@@ -150,15 +127,13 @@ class RateCodesImport implements
         return 100;
     }
 
-    public function getSkippedRows()
+    public function getSkippedRows(): array
     {
         return $this->skippedRows;
     }
 
-    public function getRowCounter()
+    public function getRowCounter(): int
     {
         return $this->rowCounter;
     }
-    
-
 }

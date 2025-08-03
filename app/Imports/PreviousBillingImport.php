@@ -147,27 +147,27 @@ class PreviousBillingImport implements
             'payor_name' => $row['payor_name'] ?? null,
         ]);
 
-        foreach ($breakdowns['deductions'] as $deduction) {
-            BillBreakdown::insert([
-                'bill_id' => $bill->id,
-                'name' => $deduction['name'],
-                'description' => $deduction['description'],
-                'amount' => $deduction['amount'],
-                'created_at' => $billing_from,
-                'updated_at' => $billing_from,
-            ]);
-        }
+        // foreach ($breakdowns['deductions'] as $deduction) {
+        //     BillBreakdown::insert([
+        //         'bill_id' => $bill->id,
+        //         'name' => $deduction['name'],
+        //         'description' => $deduction['description'],
+        //         'amount' => $deduction['amount'],
+        //         'created_at' => $billing_from,
+        //         'updated_at' => $billing_from,
+        //     ]);
+        // }
 
-        foreach ($breakdowns['discounts'] as $discount) {
-            BillDiscount::insert([
-                'bill_id' => $bill->id,
-                'name' => $discount['name'],
-                'description' => $discount['description'],
-                'amount' => $discount['amount'],
-                'created_at' => $billing_from,
-                'updated_at' => $billing_from,
-            ]);
-        }
+        // foreach ($breakdowns['discounts'] as $discount) {
+        //     BillDiscount::insert([
+        //         'bill_id' => $bill->id,
+        //         'name' => $discount['name'],
+        //         'description' => $discount['description'],
+        //         'amount' => $discount['amount'],
+        //         'created_at' => $billing_from,
+        //         'updated_at' => $billing_from,
+        //     ]);
+        // }
     }
 
     protected function create_breakdown($payload)
@@ -201,34 +201,34 @@ class PreviousBillingImport implements
             ];
         }
 
-        $sc_discount = SeniorDiscount::where('account_no', $payload['account_no'])->first();
+        // $sc_discount = SeniorDiscount::where('account_no', $payload['account_no'])->first();
 
     
         $appliedDiscounts = [];
         $discountAmount = 0;
 
-        if ($sc_discount) {
-            $scStartDate = Carbon::parse($sc_discount->effective_date);
-            $scEndDate = Carbon::parse($sc_discount->expired_date);
-            $billDate = Carbon::parse($payload['date']);
+        // if ($sc_discount) {
+        //     $scStartDate = Carbon::parse($sc_discount->effective_date);
+        //     $scEndDate = Carbon::parse($sc_discount->expired_date);
+        //     $billDate = Carbon::parse($payload['date']);
 
-            $isEligible = $billDate->between($scStartDate, $scEndDate);
+        //     $isEligible = $billDate->between($scStartDate, $scEndDate);
             
-            foreach ($discounts as $discount) {
-                if ($discount->eligible === 'senior' && $isEligible) {
-                    $discountAmount = strtolower($discount->type) === 'percentage'
-                        ? $payload['basic_charge'] * $discount->amount
-                        : $discount->amount;
+        //     foreach ($discounts as $discount) {
+        //         if ($discount->eligible === 'senior' && $isEligible) {
+        //             $discountAmount = strtolower($discount->type) === 'percentage'
+        //                 ? $payload['basic_charge'] * $discount->amount
+        //                 : $discount->amount;
 
 
-                    $appliedDiscounts[] = [
-                        'name' => $discount->name,
-                        'amount' => $discountAmount,
-                        'description' => '',
-                    ];
-                }
-            }
-        }
+        //             $appliedDiscounts[] = [
+        //                 'name' => $discount->name,
+        //                 'amount' => $discountAmount,
+        //                 'description' => '',
+        //             ];
+        //         }
+        //     }
+        // }
 
        
         return [

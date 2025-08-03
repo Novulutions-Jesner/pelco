@@ -3,8 +3,6 @@
 namespace App\Imports;
 
 use App\Models\Zones;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\SkipsFailures;
@@ -49,7 +47,6 @@ class ZoneImport implements
         $row = array_map('trim', $row);
 
         try {
-
             Zones::updateOrCreate(
                 ['zone' => $row['zone']], 
                 [
@@ -57,7 +54,6 @@ class ZoneImport implements
                     'area' => $row['area']
                 ]
             );
-            
         } catch (\Exception $e) {
             Log::error('Import error in Zones Sheet', [
                 'error' => $e->getMessage(),

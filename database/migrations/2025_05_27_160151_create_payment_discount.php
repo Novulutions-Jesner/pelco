@@ -11,22 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('payment_discount', function (Blueprint $table) {
+         Schema::create('payment_discount', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->enum('eligible', [
-                'pwd',
-                'senior'
-            ]);
             $table->enum('type', [
                 'percentage',
                 'fixed'
             ]);
-            $table->enum('percentage_of', [
-                'basic_charge',
-                'total_amount'
-            ])->nullable();
+            $table->integer('maximum_of')->default(30);
             $table->float('amount');
+            $table->boolean('isActive')->default(true);
             $table->timestamps();
         }); 
     }

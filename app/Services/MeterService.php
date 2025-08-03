@@ -124,7 +124,7 @@ class MeterService {
 
     public function getPreviousReading($account_no) {
         
-        $previous_reading = Reading::with('sc_discount', 'bill')
+        $previous_reading = Reading::with('bill')
             ->where('account_no', $account_no)
             ->latest()
             ->first();
@@ -142,19 +142,6 @@ class MeterService {
             }
 
             $expired_date = null;
-
-            $sc_discount_start = $previous_reading->sc_discount->effective_date ?? null;
-            $sc_discount_end = $previous_reading->sc_discount->expired_date ?? null;
-
-            if ($sc_discount_start && $sc_discount_end) {
-                $billDate = Carbon::parse($suggestNextMonth);
-                $scStartDate = Carbon::parse($sc_discount_start);
-                $scEndDate = Carbon::parse($sc_discount_end);
-
-                if($billDate->between($scStartDate, $scEndDate) && $billDate->diffInMonths($scEndDate, false) <= 1) {
-                    $expired_date = Carbon::parse($scEndDate)->format('F d, Y');
-                }
-            }
 
             return [
                 'previous_reading' => $previous_reading->present_reading ?? null,
@@ -296,7 +283,7 @@ class MeterService {
 
         if ($zone === 'all') {
             if (!empty($date)) {
-                return $bills->groupBy(fn($bill) => $bill->created_at->toDateString())
+                return $bills->groupBy(fn($bill) => $bill->reading->created_at->toDateString())
                             ->map(fn($group) => $group->values())
                             ->values()
                             ->all();
@@ -712,7 +699,6 @@ class MeterService {
         $penaltyAmount = 0;
         $amount_after_due = 0;
         $hasPenalty = false;
-
         if($unpaidAmount != 0) {
             $penalties = $this->paymentBreakdownService::getPenalty();
             $amountPayable = $total - $arrears - $discountAmount;

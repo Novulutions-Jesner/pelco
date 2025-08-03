@@ -3,16 +3,14 @@
 namespace App\Imports;
 
 use App\Models\Admin;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
-use Maatwebsite\Excel\Concerns\SkipsFailures;
-use Maatwebsite\Excel\Concerns\SkipsOnFailure;
 use Maatwebsite\Excel\Concerns\ToModel;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
+use Maatwebsite\Excel\Concerns\SkipsFailures;
+use Maatwebsite\Excel\Concerns\SkipsOnFailure;
+use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
 
 class AdminAccountImport implements 
     ToModel, 
@@ -24,15 +22,15 @@ class AdminAccountImport implements
 {
     use SkipsFailures;
 
-    protected $skippedRows = [];
-    protected $rowCounter = 3;
+    protected array $skippedRows = [];
+    protected int $rowCounter = 3;
 
     public function rules(): array
     {
         return [
-            'name' => ['required'],
-            'role' => ['required', 'in:admin,cashier'],
-            'email' => ['required'],
+            'name'     => ['required'],
+            'role'     => ['required', 'in:admin,cashier'],
+            'email'    => ['required', 'email'],
             'password' => ['required'],
         ];
     }
@@ -40,10 +38,11 @@ class AdminAccountImport implements
     public function customValidationMessages(): array
     {
         return [
-            'name.required' => 'Please provide a name.',
-            'role.required' => 'Please specify a role.',
-            'role.in' => 'Role must be either admin or cashier.',
-            'email.required' => 'Please provide an email address.',
+            'name.required'     => 'Please provide a name.',
+            'role.required'     => 'Please specify a role.',
+            'role.in'           => 'Role must be either admin or cashier.',
+            'email.required'    => 'Please provide an email address.',
+            'email.email'       => 'Email must be a valid email address.',
             'password.required' => 'Please provide a password.',
         ];
     }
@@ -54,27 +53,27 @@ class AdminAccountImport implements
         $row = array_map('trim', $row);
 
         try {
-
             Admin::updateOrCreate(
-                ['email' => $row['email']], 
+                ['email' => $row['email']],
                 [
-                    'name' => $row['name'],
-                    'email' => $row['email'],
+                    'name'      => $row['name'],
+                    'email'     => $row['email'],
                     'user_type' => $row['role'],
-                    'password' => bcrypt($row['password'])
+                    'password'  => bcrypt($row['password']),
                 ]
             );
-            
         } catch (\Exception $e) {
-            Log::error('Import error in Status Codes Sheet', [
-                'error' => $e->getMessage(),
-                'row'   => $row,
-                'trace' => $e->getTraceAsString(),
+            Log::error('AdminAccountImport: Failed to import row', [
+                'row_number' => $rowNum,
+                'row_data'   => $row,
+                'error'      => $e->getMessage(),
             ]);
 
-            $this->skippedRows[] = "Row $rowNum skipped: Exception - " . $e->getMessage();
+            $this->skippedRows[] = "Row $rowNum skipped: " . $e->getMessage();
             return null;
         }
+
+        return null;
     }
 
     public function headingRow(): int
@@ -87,15 +86,13 @@ class AdminAccountImport implements
         return 100;
     }
 
-    public function getSkippedRows()
+    public function getSkippedRows(): array
     {
         return $this->skippedRows;
     }
 
-    public function getRowCounter()
+    public function getRowCounter(): int
     {
         return $this->rowCounter;
     }
-    
-
 }
