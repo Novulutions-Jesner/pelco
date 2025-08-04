@@ -21,7 +21,6 @@ use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
-use App\Http\Requests\StoreReadingRequest;
 
 
 class ReadingController extends Controller
@@ -66,7 +65,8 @@ class ReadingController extends Controller
         $this->isTesting = env('IS_TEST_READING');
     }
 
-    public function index(Request $request) {
+    public function index(Request $request) 
+    {
 
         if($request->ajax()) {
             
@@ -107,7 +107,8 @@ class ReadingController extends Controller
         return view('reading.index', compact('isReRead', 'reference_no', 'zones'));
     }
 
-    public function show(string $reference_no) {
+    public function show(string $reference_no) 
+    {
 
         $data = $this->billService->getReading($reference_no);
 
@@ -140,9 +141,8 @@ class ReadingController extends Controller
         return view('reading.show', compact('data', 'isReRead', 'reference_no', 'qr_code'));
     }
 
-    public function report(Request $request) {
-
-        
+    public function report(Request $request) 
+    {
         if($this->user->user_type == 'technician') {
              $zones = json_decode($this->user->zones, true);
             $zones = $this->meterService->getZones($zones);
@@ -188,7 +188,8 @@ class ReadingController extends Controller
         }
     }
 
-    private function generatePaymentQR(string $reference_no, array $payload) {
+    private function generatePaymentQR(string $reference_no, array $payload) 
+    {
 
         // $api = env('NOVUPAY_URL') . '/api/v1/save/transaction';
         $api = 'http://localhost/api/v1/save/transaction';

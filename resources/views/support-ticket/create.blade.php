@@ -9,7 +9,7 @@
             <div class="inner-content mt-5 pb-5">
                 @if(!Auth::guard('admins')->check())
                 @php
-                    $prefix = Auth::guard('admins')->check() ? 'admin' : 'client';
+                    $prefix = Auth::guard('admins')->check() ? 'admin' : 'concessionaire';
                 @endphp
                 <form action="{{ route($prefix.'.support-ticket.create') }}" method="POST">
                     @csrf
@@ -68,6 +68,8 @@
 
     $(function() {
 
+        const client = @json(config('app.client'));
+
         @if (session('alert'))
             setTimeout(() => {
                 let alertData = @json(session('alert'));
@@ -98,7 +100,7 @@
             const id = $(this).data('id');
             const token = '{{ csrf_token() }}';
 
-            const url = `/${prefix}/support/ticket/submit/${id}`;
+            const url = `/${client}/${prefix}/support/ticket/submit/${id}`;
 
             remove(table, url, token);
         });
@@ -106,7 +108,8 @@
         $(document).on('click', '.btn-view', function() {
             const id = $(this).data('id');
 
-            const url = `/${prefix}/support/ticket/submit/${id}`;
+            const url = `/${client}/${prefix}/support/ticket/submit/${id}`;
+            console.log(url);
 
             show(url)
                 .then(function(response) {

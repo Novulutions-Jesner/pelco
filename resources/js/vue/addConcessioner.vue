@@ -107,16 +107,16 @@
                         <small v-if="errors['accounts.' + index + '.account_no']" class="text-danger px-1">{{ errors['accounts.' + index + '.account_no'][0] }}</small>
                     </div>
                     <div class="col-md-4 mb-3">
-                        <label :for="'property_type_' + index" class="form-label">
+                        <label :for="'rate_code' + index" class="form-label">
                           Property Type <small class="text-danger">( required )</small>
                         </label>
                         <select class="form-select" 
-                                :id="'property_type_' + index" 
-                                v-model="account.property_type"
+                                :id="'rate_code' + index" 
+                                v-model="account.rate_code"
                                 :class="{ 'is-invalid': errors && errors['accounts.' + index + '.property_type'] }" 
                                 >
                           <option :value="null" disabled>-- SELECT --</option>
-                          <option v-for="type in property_types" :key="type.id" :value="type.id">
+                          <option v-for="type in property_types" :key="type.id" :value="type.rate_code">
                             {{ type.name.toUpperCase() }}
                           </option>
                         </select>

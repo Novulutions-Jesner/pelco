@@ -26,6 +26,8 @@
                                 <li>Admin Accounts</li>
                                 <li>Technician Accounts</li>
                                 <li>Concessionaires Informations</li>
+                                <li>Advances</li>
+                                <li>Outstanding Balance</li>
                                 <li>Senior Citizen Discounts</li>
                                 <li>Rates / Rate Codes</li>
                                 <li>Status Codes</li>

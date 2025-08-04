@@ -7,19 +7,24 @@ use App\Models\Reading;
 use App\Models\SeniorDiscount;
 use App\Models\BillBreakdown;
 use App\Models\BillDiscount;
+use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\SkipsFailures;
 use Maatwebsite\Excel\Concerns\SkipsOnFailure;
-use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use App\Services\PaymentBreakdownService;
 use App\Services\MeterService;
 use Carbon\Carbon;
+use App\Services\BillService;
+use App\Jobs\ProcessPreviousBillingJob;
+use Illuminate\Support\Collection; 
+use Illuminate\Bus\Batch;
+use Illuminate\Support\Facades\Bus;
 
 class PreviousBillingImport implements 
-    ToModel, 
+    ToCollection, 
     WithHeadingRow,
     WithChunkReading,
     SkipsEmptyRows,
@@ -31,10 +36,12 @@ class PreviousBillingImport implements
     protected $rowCounter = 3;
 
     protected $sheetName;
+    protected $billService;
 
-    public function __construct($sheetName)
+    public function __construct($sheetName, $billService)
     {
         $this->sheetName = $sheetName;
+        $this->billService = $billService;
     }
 
     public function rules(): array
@@ -67,107 +74,41 @@ class PreviousBillingImport implements
         ];
     }
 
-    public function model(array $row)
+    public function collection(Collection $rows)
     {
-        $rowNum = $this->rowCounter++;
-        $row = array_map('trim', $row);
+        $chunkSize = 100;
+        $allPayloads = [];
 
-        $billing_from = $this->transformDate($row['billing_from']);
-        $billing_to = $this->transformDate($row['billing_to']);
-        $zone = $this->sheetName;
-        $client_reference_no = $row['reference_no'];
+        foreach ($rows as $row) {
+            $row = $row->toArray();
+            $row = array_map('trim', $row);
 
-        $reading_id = Reading::insertGetId([
-            'client_reference_no' => $client_reference_no,
-            'zone' => $zone ?? null,
-            'account_no' => $row['account_no'],
-            'previous_reading' => $row['previous_reading'] ?? null,
-            'present_reading' => $row['present_reading'] ?? null,
-            'consumption' => $row['consumption'] ?? null,
-            'created_at' => $billing_from,
-            'updated_at' => $billing_from,
-        ]);
-
-        $payload = [
-            'account_no' => $row['account_no'],
-            'previous_unpaid' => $this->cleanAmount($row['amount_paid'] ?? 0),
-            'basic_charge' => $this->cleanAmount($row['amount']),
-            'date' => $billing_from,
-        ];
-
-        $breakdowns = $this->create_breakdown($payload);
-
-        $discountAmount = collect($breakdowns['discounts'])->sum(function ($item) {
-            return is_numeric($item['amount']) ? floatval($item['amount']) : 0;
-        });
-
-      
-        $total = $this->cleanAmount($row['amount']);
-        $arrears = $this->cleanAmount($row['unpaid']);
-
-        $penaltyAmount = 0;
-        $amount_after_due = 0;
-        $hasPenalty = false;
-        
-        $paymentBreakdownService = app(paymentBreakdownService::class);
-        $penalties = $paymentBreakdownService::getPenalty();
-
-        $amountPayable = (float) $total - (float) $arrears - (float) $discountAmount;
-        
-        if($arrears != 0) {
-            $penaltyAmount = $amountPayable * $penalties->penalty_percentage ?? 0;
-        } else {
-            $penaltyAmount = 0;
+            $allPayloads[] = [
+                'client_reference_no' => $row['reference_no'],
+                'reading_month' => $this->transformDate($row['billing_to']),
+                'billing_from' => $this->transformDate($row['billing_from']),
+                'account_no' => $row['account_no'],
+                'previous_reading' => $row['previous_reading'] ?? null,
+                'present_reading' => $row['present_reading'],
+                'is_high_consumption' => 'no',
+                'isReRead' => 'false',
+                'reader_name' => 'Admin User',
+                'rate_import' => $this->cleanAmount($row['amount']),
+                'arrears' => $this->cleanAmount($row['unpaid'] ?? 0),
+            ];
         }
 
-        $hasPenalty = true;
-      
-        $overall_total = (float) $total - (float) $discountAmount;
-        $amount_after_due = $overall_total;
+        $chunks = array_chunk($allPayloads, $chunkSize);
 
-        $prefix = env('REF_PREFIX');
+        $jobs = [];
 
-        $new_reference_no = $prefix . '-' . $client_reference_no;
+        foreach ($chunks as $chunk) {
+            $jobs[] = new ProcessPreviousBillingJob($chunk);
+        }
 
-        $bill = Bill::create([
-            'reading_id' => $reading_id,
-            'reference_no' => $new_reference_no,
-            'bill_period_from' => $billing_from,
-            'bill_period_to' => $billing_to,
-            'previous_unpaid' => $arrears,
-            'penalty' => $penaltyAmount,
-            'total' => $total,
-            'discount' => $discountAmount,
-            'amount' => $overall_total,
-            'amount_paid' => $this->cleanAmount($row['amount_paid'] ?? 0),
-            'change' => $this->cleanAmount($row['change'] ?? 0),
-            'isPaid' => !empty($row['amount_paid']) ? 1 : 0,
-            'date_paid' => $this->transformDate($row['date_paid'] ?? null),
-            'due_date' => $this->transformDate($row['due_date'] ?? null),
-            'payor_name' => $row['payor_name'] ?? null,
-        ]);
-
-        // foreach ($breakdowns['deductions'] as $deduction) {
-        //     BillBreakdown::insert([
-        //         'bill_id' => $bill->id,
-        //         'name' => $deduction['name'],
-        //         'description' => $deduction['description'],
-        //         'amount' => $deduction['amount'],
-        //         'created_at' => $billing_from,
-        //         'updated_at' => $billing_from,
-        //     ]);
-        // }
-
-        // foreach ($breakdowns['discounts'] as $discount) {
-        //     BillDiscount::insert([
-        //         'bill_id' => $bill->id,
-        //         'name' => $discount['name'],
-        //         'description' => $discount['description'],
-        //         'amount' => $discount['amount'],
-        //         'created_at' => $billing_from,
-        //         'updated_at' => $billing_from,
-        //     ]);
-        // }
+        Bus::batch($jobs)
+            ->name('Previous Billing Batch Upload')
+            ->dispatch();
     }
 
     protected function create_breakdown($payload)

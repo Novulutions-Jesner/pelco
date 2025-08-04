@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Bill;
 use App\Models\User;
 use App\Models\Reading;
+use Illuminate\Support\Str;
 
 class BillService {
 
@@ -51,13 +52,13 @@ class BillService {
 
         $client = DB::table('users')
                 ->join('concessioner_accounts', 'users.id', '=', 'concessioner_accounts.user_id')
-                ->leftJoin('property_types', 'concessioner_accounts.property_type', '=', 'property_types.id')
+                ->leftJoin('property_types', 'concessioner_accounts.rate_code', '=', 'property_types.rate_code')
                 ->where('concessioner_accounts.account_no', $account_no)
                 ->select(
                     'users.*',
                     'concessioner_accounts.id as account_id',
                     'concessioner_accounts.account_no',
-                    'concessioner_accounts.property_type',
+                    'concessioner_accounts.rate_code',
                     'concessioner_accounts.meter_serial_no',
                     'concessioner_accounts.address',
                     'property_types.name as property_type_name'
@@ -65,10 +66,9 @@ class BillService {
                 ->first();
             
         
-        $bill_period_from = $bill->bill_period_from;    
-        $prevBilling = $previousConsumption = self::previousConsumption($account_no, $bill_period_from);
+        $bill_period_to = $bill->bill_period_to;    
+        $prevBilling = $previousConsumption = self::previousConsumption($account_no, $bill_period_to);
 
-                // dd($bill);
         return [
             'bill' => $bill,
             'breakdowns' => $breakdown,
@@ -78,6 +78,31 @@ class BillService {
         ];
     }
 
+    # The $payload array can have two possible structures:
+    # 1. Full reading details with optional flags and metadata:
+    #    [
+    #        "reading_month" => "2025-12-03",
+    #        "account_no" => "101-12-00010",
+    #        "previous_reading" => "20",
+    #        "present_reading" => "25",
+    #        "is_high_consumption" => "no",
+    #        "isReRead" => "false",        
+    #        "reader_name" => "Admin User" 
+    #    ]
+    #
+    # 2. This use in import previous billing:
+    #    [
+    #        "client_reference_no" => "sample",
+    #        "reading_month" => "2025-12-03",
+    #        "account_no" => "101-12-00010",
+    #        "previous_reading" => "20",
+    #        "present_reading" => "25",
+    #        "is_high_consumption" => "no",
+    #        "isReRead" => "false",        
+    #        "reader_name" => "Admin User,
+    #        "rate_import" => "25",
+    #        "arrears" => "25",
+    #    ]
     public function generateReading(array $payload) 
     {
 
@@ -87,6 +112,7 @@ class BillService {
         $date = $payload['reading_month'];  # Billing period end date
         $present_reading = (int) $payload['present_reading'];  # Current meter reading
         $previous_reading = (int) $payload['previous_reading'];  # Previous meter reading
+        $isReRead = $payload['isReRead'] === 'true'; # if reread
 
         $billing_to = $date;  # Billing end date is based on reading month
 
@@ -95,7 +121,7 @@ class BillService {
         $customer = $this->getConcessionaires($account_no);  # Get customer details
 
         # Determine rate (from payload or auto-computed based on property type and usage)
-        $rate = $payload['rate_import'] ?? $this->getBasicCharge($customer->property_type, $consumption);
+        $rate = $payload['rate_import'] ?? $this->getBasicCharge($customer->rate_code, $consumption);
 
         # Load billing rule values
         $due_date_rule               = $rules->due_date;  # "last" or number of days
@@ -113,7 +139,7 @@ class BillService {
                 ->format('Y-m-d');
         } else {
             # If no last reading, set start date to 1 month ago
-            $billing_from = now()->subMonth()->format('Y-m-d');
+            $billing_from = $payload['billing_from'] ?? now()->subMonth()->format('Y-m-d');
         }
 
         # Calculate due and disconnection dates based on rules
@@ -132,39 +158,57 @@ class BillService {
         # Compute billing before penalty
         $current_billing = ($basic_charge - $total_discount) + $total_breakdown;
 
+        if($total_discount != 0) {
+            $discounted_basic_charge = $basic_charge - $total_discount;
+        }
+
         # Penalty computed based on rule percentage
-        $penalty = $basic_charge * $penalty_percentage_rule;
+        $penalty = ($discounted_basic_charge ?? $basic_charge) * $penalty_percentage_rule;
 
         $unpaidBills = $this->getUpaidBills($account_no);
         $oBalanceRecord = $this->getOutstandingBalance($account_no);
 
-        $oBalance = $oBalanceRecord->amount ?? 0;
+        $oBalance = $oBalanceRecord['amount'] ?? 0;
 
         # Mark as inactive if it exists
-        if ($oBalanceRecord) {
+        if (!is_null($oBalanceRecord['id'])) {
             DB::table('outstanding_balance')
-                ->where('id', $oBalanceRecord->id)
+                ->where('id', $oBalanceRecord['id'])
                 ->update(['isActive' => false]);
         }
 
-        # Get unpaid balance from previous bills
-        $arrears = $unpaidBills + $oBalance;
+        # If payload has arrears, get the arrears from unpaid bills and outstanding balance
+        if(isset($payload['arrears'])){
+            $arrears = $payload['arrears'];
+        } else {
+            $arrears = $unpaidBills + $oBalance;
+        }
 
         # Total amount due before and after penalty
-        $initial_amount_due = $arrears + $current_billing;
+        $initial_amount_due = (float) $arrears + (float) $current_billing;
 
+        # Deduct any available advances from the initial amount due
         $advances = $this->deductAdvances($account_no, $initial_amount_due);
 
+        # The remaining amount due after applying advances
         $amount_due = $advances['remaining_amount_due'];
 
+        # Calculate the amount after due date (includes penalty)
         $amount_after_due = $amount_due + $penalty;
 
+        # If the amount due is zero after advances, set amount after due to zero as well
         if ($amount_due == 0) {
             $amount_after_due = 0;
         }
 
+        if($isReRead) {
+            # delete the old read when reread
+            $this->deleteBillWhenReRead($account_no, $date);
+        }
+
         # Prepare reading record for database
         $reading = [
+            'client_reference_no' => $payload['client_reference_no'] ?? null,
             'account_no' => $account_no,
             'previous_reading' => $previous_reading,
             'present_reading' => $present_reading,
@@ -175,7 +219,9 @@ class BillService {
 
         $reading_id = $this->insertReading($reading);  # Insert reading and get its ID
 
-        $reference_no = $this->generateReferenceNo();  # Generate bill reference no.
+        $reference_no = isset($payload['client_reference_no'])
+            ? env('REF_PREFIX') . '-' . $payload['client_reference_no']
+            : $this->generateReferenceNo();  # Generate bill reference no.
 
         # Mark if flagged for high consumption
         $isHighConsumption = $payload['is_high_consumption'] == 'yes' ? true : false;
@@ -227,11 +273,35 @@ class BillService {
         ];
     }
 
-    private static function previousConsumption(string $account_no, string $bill_period_from) {
-        
-        $billDate = Carbon::parse($bill_period_from);
+    public function deleteBillWhenReRead($account_no, $date)
+    {
+        $reading = DB::table('readings')
+            ->where('account_no', $account_no)
+            ->where('created_at', $date)
+            ->first();
+
+        if (!$reading) return;
+
+         $bill = DB::table('bill')->where('reading_id', $reading->id)->first();
+
+        if ($bill) {
+            // Delete related breakdowns and discounts first (children)
+            DB::table('bill_breakdown')->where('bill_id', $bill->id)->delete();
+            DB::table('bill_discount')->where('bill_id', $bill->id)->delete();
+
+            // Then delete the bill itself
+            DB::table('bill')->where('id', $bill->id)->delete();
+        }
+
+        DB::table('readings')->where('id', $reading->id)->delete();
+    }
+    
+    private static function previousConsumption(string $account_no, string $bill_period_to) 
+    {    
+        $billDate = Carbon::parse($bill_period_to);
 
         $targetMonths = collect();
+
         for ($i = 1; $i <= 6; $i++) {
             $date = $billDate->copy()->subMonths($i);
             $targetMonths->push([
@@ -318,13 +388,16 @@ class BillService {
 
     private function getOutstandingBalance($account_no)
     {
-         $record = DB::table('outstanding_balance')
+        $record = DB::table('outstanding_balance')
             ->where('account_no', $account_no)
             ->where('isActive', true)
             ->latest()
             ->first();
 
-        return $record->amount ?? 0;
+        return [
+            'id' => $record->id ?? null,
+            'amount' => $record->amount ?? 0
+        ];
     }
 
     private function insertBreakdown($bill_id, $payload)
@@ -429,18 +502,22 @@ class BillService {
         ];
     }
 
-    private function getBasicCharge($property_type_id, $consumption)
+    private function getBasicCharge($rate_code, $consumption)
     {
         if(config('app.product') === 'novustream') {
             # novustream
-            $rate = Rates::where('cu_m', $consumption)
-                ->where('property_types_id', $property_type_id)
+            $rate = DB::table('rates')
+                ->leftJoin('property_types', 'rates.property_types_id', '=', 'property_types.id')
+                ->where('rates.cu_m', $consumption)
+                ->where('property_types.rate_code', $rate_code)
                 ->value('amount') ?? 0;
         } else {
             # novusurge
-            $base_rate = BaseRate::where('property_type_id', $property_type_id)
+            $base_rate = DB::table('base_rate')
+                ->leftJoin('property_types', 'base_rate.property_types_id', '=', 'property_types.id')
+                ->where('property_types.rate_code', $rate_code)
                 ->value('rate') ?? 0;
-            $rate = $base_rate  *  $consumption;
+            $rate = $base_rate * $consumption;
         }
 
         return $rate;
@@ -537,6 +614,7 @@ class BillService {
     private function insertReading($payload)
     {
         $id = DB::table('readings')->insertGetId([
+            'client_reference_no' => $payload['client_reference_no'] ?? null,
             'zone'             => isset($payload['account_no']) ? explode('-', $payload['account_no'])[0] : null,
             'account_no'       => $payload['account_no'] ?? null,
             'previous_reading' => $payload['previous_reading'] ?? 0,
@@ -562,28 +640,25 @@ class BillService {
 
     public function generateReferenceNo($reference_no = null) 
     {
+        $prefix = env('REF_PREFIX', 'REF');
+        $now = Carbon::now();
+        $datePart = $now->format('ym'); 
 
-        $prefix = env('REF_PREFIX');
+        $base = "{$prefix}-{$datePart}";
 
-        do {
-            $time = time();
-            
-            if(!is_null($reference_no)) {
-                $combined = $prefix . '-' . $reference_no;
-            } else {
-                $combined = $prefix . '-' . $time;
-            }
+        $latest = DB::table('bill')
+            ->where('reference_no', 'like', $base . '%')
+            ->orderBy('reference_no', 'desc')
+            ->value('reference_no');
 
-            $exists = Bill::where('reference_no', $combined)
-                ->exists();
+        if ($latest) {
+            $lastNumber = (int) substr($latest, -6); 
+            $nextNumber = str_pad($lastNumber + 1, 6, '0', STR_PAD_LEFT);
+        } else {
+            $nextNumber = '000001';
+        }
 
-            if ($exists) {
-                sleep(1);
-            }
-            
-        } while ($exists);
-
-        return $combined;
+        return "{$base}{$nextNumber}";
     }
 
 }

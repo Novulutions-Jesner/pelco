@@ -147,17 +147,17 @@ Route::middleware('auth')->prefix('concessionaire')->group(function() {
     Route::prefix('/support')->group(function() {
         Route::prefix('/ticket/submit')->group(function() {
             Route::get('/', [SupportTicketController::class, 'create'])
-                ->name('client.support-ticket.create');
+                ->name('concessionaire.support-ticket.create');
             Route::post('/', [SupportTicketController::class, 'store'])
-                ->name('client.support-ticket.store');
+                ->name('concessionaire.support-ticket.store');
             Route::get('/{ticket}', [SupportTicketController::class, 'show'])
-                ->name('client.support-ticket.show');
+                ->name('concessionaire.support-ticket.show');
             Route::delete('/{ticket}', [SupportTicketController::class, 'destroy'])
-                ->name('client.support-ticket.destroy');
+                ->name('concessionaire.support-ticket.destroy');
             Route::get('/edit/{ticket}', [SupportTicketController::class, 'edit'])
-                ->name('client.support-ticket.edit');
+                ->name('concessionaire.support-ticket.edit');
             Route::put('/edit/{ticket}', [SupportTicketController::class, 'update'])
-                ->name('client.support-ticket.update');
+                ->name('concessionaire.support-ticket.update');
         });
     });
 });

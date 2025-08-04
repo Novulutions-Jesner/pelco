@@ -206,44 +206,55 @@ class MeterService {
     public static function getReport(string $zone = null, string $date = null, string $search = null)
     {
         $isAll = $zone === 'all';
+        $hasFilters = $zone || $date || $search;
 
-        if (empty($zone) && empty($date) && empty($search)) {
-            return Reading::with(['concessionaire.user', 'bill'])
-                ->where('isReRead', false)
-                ->get();
+        $query = DB::table('readings')
+            ->leftJoin('bill', 'bill.reading_id', '=', 'readings.id')
+            ->leftJoin('concessioner_accounts', 'concessioner_accounts.user_id', '=', 'readings.id')
+            ->leftJoin('users', 'users.id', '=', 'concessioner_accounts.user_id')
+            ->where('readings.isReRead', false)
+            ->select([
+                'readings.*',
+                'bill.id as bill_id',
+                'bill.amount_due as bill_total',
+                'bill.reference_no',
+                'users.name as name',
+            ]);
+
+        if (!$hasFilters) {
+            return $query->get();
         }
 
-        $readings = Reading::with(['concessionaire.user', 'bill'])
-            ->where('isReRead', false)
-            ->when(!empty($zone) && !$isAll, fn($q) =>
-                $q->where('zone', 'like', "%$zone%")
-            )
-            ->when(!empty($date), function ($q) use ($date) {
-                if (preg_match('/^\d{4}-\d{2}$/', $date)) {
-                    [$year, $month] = explode('-', $date);
-                    $q->whereYear('created_at', $year)
-                    ->whereMonth('created_at', $month);
-                }
-            })
-            ->when(!empty($search), function ($q) use ($search) {
-                $q->where(function ($q) use ($search) {
-                    $q->where('account_no', 'like', "%$search%")
-                    ->orWhereHas('concessionaire.user', fn($cq) =>
-                        $cq->where('name', 'like', "%$search%")
-                    );
-                });
-            })
-            ->get();
+        if ($zone && !$isAll) {
+            $query->where('readings.zone', 'like', "%$zone%");
+        }
+
+        if ($date && preg_match('/^\d{4}-\d{2}$/', $date)) {
+            [$year, $month] = explode('-', $date);
+            $query->whereYear('readings.created_at', $year)
+                ->whereMonth('readings.created_at', $month);
+        }
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('readings.account_no', 'like', "%$search%")
+                ->orWhere('users.name', 'like', "%$search%");
+            });
+        }
+
+        $readings = $query->get();
 
         if ($isAll) {
             return $readings->values();
         }
 
-        $grouped = $readings->groupBy(fn($r) => $r->zone ?? 'Unknown')
-                            ->map(fn($zoneGroup) => $zoneGroup->values());
-
-        return $grouped->values()->all();
+        return collect($readings)
+            ->groupBy(fn($r) => $r->zone ?? 'Unknown')
+            ->map(fn($group) => $group->values())
+            ->values()
+            ->all();
     }
+
 
     public static function getData(?int $id = null) {
 
@@ -260,54 +271,50 @@ class MeterService {
     {
         $isPaid = $filter === 'paid';
 
-        $bills = Bill::with('reading')
-            ->whereHas('reading', function ($query) use ($zone, $date, $search) {
-                $query->where('isReRead', false);
+        $query = DB::table('bill')
+            ->join('readings', 'readings.id', '=', 'bill.reading_id')
+            ->leftJoin('concessioner_accounts', 'concessioner_accounts.user_id', '=', 'readings.id')
+            ->leftJoin('users', 'users.id', '=', 'concessioner_accounts.user_id')
+            ->where('readings.isReRead', false)
+            ->where('bill.isPaid', $isPaid)
+            ->select([
+                'bill.*',
+                'readings.zone',
+                'readings.account_no',
+                'readings.created_at as reading_created_at',
+                'users.name'
+            ]);
 
-                if (!empty($zone) && $zone !== 'all') {
-                    $query->where('zone', 'like', "%$zone%");
-                }
+        if (!empty($zone) && $zone !== 'all') {
+            $query->where('readings.zone', 'like', "%$zone%");
+        }
 
-                if (!empty($date)) {
-                    [$year, $month] = explode('-', $date);
-                    $query->whereYear('created_at', $year)
-                        ->whereMonth('created_at', $month);
-                }
+        if (!empty($date) && preg_match('/^\d{4}-\d{2}$/', $date)) {
+            [$year, $month] = explode('-', $date);
+            $query->whereYear('readings.created_at', $year)
+                ->whereMonth('readings.created_at', $month);
+        }
 
-                if (!empty($search)) {
-                    $query->where('account_no', 'like', "%$search%");
-                }
-            })
-            ->where('isPaid', $isPaid)
-            ->get();
+        if (!empty($search)) {
+            $query->where('readings.account_no', 'like', "%$search%")
+                ->orWhere('users.name', 'like', "%$search%");
+        }
+
+        $bills = $query->get();
 
         if ($zone === 'all') {
             if (!empty($date)) {
-                return $bills->groupBy(fn($bill) => $bill->reading->created_at->toDateString())
-                            ->map(fn($group) => $group->values())
-                            ->values()
-                            ->all();
+                return collect($bills)
+                    ->groupBy(fn($bill) => \Carbon\Carbon::parse($bill->reading_created_at)->toDateString())
+                    ->map(fn($group) => $group->values())
+                    ->values()
+                    ->all();
             }
 
             return $bills->values();
         }
 
-        $grouped = $bills->groupBy(fn($bill) => $bill->reading->zone ?? 'Unknown')
-            ->map(function ($groupedByZone) use ($date) {
-                if (!empty($date)) {
-                    return array_values(
-                        $groupedByZone
-                            ->groupBy(fn($bill) => $bill->created_at->toDateString())
-                            ->map(fn($groupedByDate) => $groupedByDate->values())
-                            ->values()
-                            ->all()
-                    );
-                }
-
-                return $groupedByZone->values();
-            })->values()->all();
-
-        return $grouped[0] ?? [];
+        return $bills->values();
     }
 
     public function locate(array $payload) {    

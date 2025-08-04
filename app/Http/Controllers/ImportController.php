@@ -37,6 +37,8 @@ class ImportController extends Controller
             'technician accounts' => 'technician_accounts',
             'concessionaire informations' => 'concessionaire',
             'senior citizen discount'      => 'sc_discount',
+            'advances'      => 'advances',
+            'outstanding balance'      => 'outstanding_balance',
             'rates code' => 'rates_code',
             'status code' => 'status_code',
             'zones' => 'zones',
@@ -80,6 +82,20 @@ class ImportController extends Controller
                 ],
                 'import_class' => \App\Imports\SCDiscountImport::class,
                 'success_message' => 'Senior Citizen Discounts imported successfully.',
+            ],
+            'advances' => [
+                'expected_headers' => [
+                    'account_no', 'name', 'amount', 'balance', 'as_of'
+                ],
+                'import_class' => \App\Imports\AdvancesImport::class,
+                'success_message' => 'Advances imported successfully.',
+            ],
+            'outstanding_balance' => [
+                'expected_headers' => [
+                    'account_no', 'name', 'amount', 'as_of'
+                ],
+                'import_class' => \App\Imports\OutstandingBalanceImport::class,
+                'success_message' => 'Outstanding balance imported successfully.',
             ],
             'rates_code' => [
                 'expected_headers' => [

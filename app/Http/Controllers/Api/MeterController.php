@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
 use Zxing\QrReader;
+use App\Http\Requests\StoreReadingRequest;
 
 class MeterController extends Controller
 {
@@ -37,9 +38,9 @@ class MeterController extends Controller
         }
     }
 
-    public function reading(Request $request)
+    public function reading(StoreReadingRequest $request)
     {
-        $payload = $request->all();
+        $payload = $request->validated();
 
         $payload['reader_name'] = Auth::guard('admins')->user()->name ?? 'N/A';
 

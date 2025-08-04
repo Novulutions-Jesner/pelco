@@ -33,7 +33,6 @@ class UpdateClientRequest extends FormRequest
             'accounts.*.id' => 'nullable|exists:concessioner_accounts,id',
             'accounts.*.account_no' => 'required|string',
             'accounts.*.address' => 'required|string|max:255',
-            'accounts.*.property_type' => 'required|exists:property_types,id',
             'accounts.*.rate_code' => 'required|numeric|gt:0',
             'accounts.*.status' => 'required|in:AB,BL,ID,IV',
             'accounts.*.sc_no' => 'required',
@@ -78,8 +77,6 @@ class UpdateClientRequest extends FormRequest
 
             'accounts.*.id.exists' => 'The selected account ID does not exist.',
             'accounts.*.account_no.required' => 'The account number is required.',
-            'accounts.*.property_type.required' => 'The property type is required.',
-            'accounts.*.property_type.exists' => 'The selected property type does not exist.',
             'accounts.*.rate_code.required' => 'The rate code is required.',
             'accounts.*.rate_code.numeric' => 'The rate code must be a valid number.',
             'accounts.*.rate_code.gt' => 'The rate code must be greater than 0.',

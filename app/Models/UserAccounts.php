@@ -23,7 +23,7 @@ class UserAccounts extends Model
     }
 
     public function property_types() {
-        return $this->hasOne(PropertyTypes::class, 'id', 'property_type');
+        return $this->hasOne(PropertyTypes::class, 'rate_code', 'rate_code');
     }
 
     public function sc_discount() {

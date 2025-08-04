@@ -34,7 +34,7 @@
                         <input type="month" name="month" id="date" class="form-control" value="{{$date}}">
                     </div>
                     <div class="col-12 col-md-4">
-                        <label class="mb-1">Search <span class="text-muted ms-1">[name | account no]</span></label>
+                        <label class="mb-1">Search <span class="text-muted ms-1">[account no | name]</span></label>
                         <div class="position-relative">
                             <input 
                                 type="text" 
@@ -75,14 +75,14 @@
                         @forelse ($data as $index => $row)
                              <tr>
                                 <td>{{ $row->account_no }}</td>
-                                <td>{{ $row->concessionaire->user->name ?? 'N/A' }}</td>
+                                <td>{{ $row->name ?? 'N/A' }}</td>
                                 <td>{{ $row->previous_reading }}</td>
                                 <td>{{ $row->present_reading }}</td>
                                 <td>{{ $row->consumption }} m³</td>
                                 <td>{{ \Carbon\Carbon::parse($row->created_at)->format('F d, Y') }}</td>
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
-                                        <a href="{{ route('reading.show', $row->bill->reference_no) }}"
+                                        <a href="{{ route('reading.show', $row->reference_no) }}"
                                         class="btn btn-primary text-white text-uppercase fw-bold"
                                         id="show-btn" data-id="{{ $row->id }}">
                                             <i class="bx bx-receipt"></i>

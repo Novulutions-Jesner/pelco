@@ -47,10 +47,7 @@
 							Import
 						</button>
 						<ul class="dropdown-menu mt-3">
-							<li><a class="dropdown-item" href="{{route('import')}}">Concessionaire</a></li>
-							<li><a class="dropdown-item" href="{{route('import')}}">Senior Citizen Discount</a></li>
-							<li><a class="dropdown-item" href="{{route('import')}}">Rate Codes</a></li>
-							<li><a class="dropdown-item" href="{{route('import')}}">Status Code</a></li>
+							<li><a class="dropdown-item" href="{{ route('import') }}">Global Information</a></li>
 							<li><a class="dropdown-item" href="{{route('previous-billing.upload')}}">Previous Billing</a></li>
 						</ul>
 					</div>
@@ -73,7 +70,7 @@
 			</nav>
 			<div class="header-navigation-links d-flex gap-4">
 				@can('concessionaire')
-					<a href="{{route('client.support-ticket.create')}}">
+					<a href="{{route('concessionaire.support-ticket.create')}}">
 						Submit Ticket
 					</a>
 					<a href="{{route('profile.index', ['user_type' => 'concessionaire'])}}">

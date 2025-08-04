@@ -28,6 +28,24 @@ class StoreReadingRequest extends FormRequest
                     if ($this->isTesting && empty($value)) {
                         return $fail('Reading month is required.');
                     }
+
+                    // Extract month and year only
+                    $month = \Carbon\Carbon::parse($value)->format('m');
+                    $year = \Carbon\Carbon::parse($value)->format('Y');
+
+                    $accountNo = $this->input('account_no');
+                    $isReRead = $this->input('isReRead');
+
+                    // Check if same account_no already has a reading in this month and year
+                    $exists = DB::table('readings')
+                        ->where('account_no', $accountNo)
+                        ->whereYear('created_at', $year)
+                        ->whereMonth('created_at', $month)
+                        ->exists();
+
+                    if ($exists && !$isReRead) {
+                        return $fail('This account already has a reading for this month.');
+                    }
                 }
             ],
             'account_no' => [
@@ -44,7 +62,7 @@ class StoreReadingRequest extends FormRequest
             'present_reading' => 'required|integer',
             'is_high_consumption' => 'required|in:yes,no',
             'isReRead' => 'required|in:true,false',
-            'reference_no' => 'nullable|exists:bill,reference_no'
+            'reference_no' => 'nullable|exists:bill,reference_no',
         ];
     }
 }

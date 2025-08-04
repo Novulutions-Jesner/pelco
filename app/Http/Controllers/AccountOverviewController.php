@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Services\ClientService;
 use App\Services\GenerateService;
 use App\Services\MeterService;
+use App\Services\BillService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Yajra\DataTables\Facades\DataTables;
@@ -17,51 +19,65 @@ class AccountOverviewController extends Controller
     public $clientService;
     public $meterService;
     public $generateService;
+    public $billService;
 
-    public function __construct(ClientService $clientService, MeterService $meterService, GenerateService $generateService) {
+    public function __construct(ClientService $clientService, 
+        MeterService $meterService, 
+        GenerateService $generateService,
+        BillService $billService) {
         $this->clientService = $clientService;
         $this->meterService = $meterService;
         $this->generateService = $generateService;
+        $this->billService = $billService;
     }
 
     public function index()
     {
-        
-        $my = Auth::user()->load('property_types', 'accounts.sc_discount');
-
+        $my = Auth::user()->load('property_types', 'accounts');
         $id = $my->id;
 
-        $data = $this->clientService::getData($id);
-       
-        $accounts = $data->accounts ?? [];
+        $data = $this->clientService::getAccountData($id);
+        $accounts = $data->accounts ?? collect();
 
-        $statement = [];
-
-        $statement['transactions'] = [];
+        $transactions = [];
+        $sc_discounts = [];
 
         foreach ($accounts as $account) {
             $bill = $this->meterService::getBills($account->account_no);
-            if (!empty($bill) && $bill['isPaid'] == 0) {
+
+            if (is_object($bill)) {
+                $bill = (array) $bill;
+            }
+
+            if (!empty($bill) && (($bill['isPaid'] ?? null) == 0)) {
                 $bill['account_no'] = $account->account_no;
-                $statement['transactions'][] = $bill;
+                $transactions[] = $bill;
+
+                $sc = DB::table('customer_payment_breakdown')
+                    ->where('payment_breakdown_id', 1)
+                    ->where('account_no', $account->account_no)
+                    ->first();
+
+                if ($sc) {
+                    $sc_discounts[$account->account_no] = $sc;
+                }
             }
         }
 
-        $statement['total'] = !empty($statement['transactions']) 
-            ? array_sum(array_column($statement['transactions'], 'amount')) 
-            : 0;
-
-        $statement['due_date'] = !empty($statement['transactions']) 
-            ? collect($statement['transactions'])
-            ->pluck('due_date')
-            ->filter()
-            ->sortDesc()
-            ->first() 
-            : '';
-
-        $statement['measurement'] = env('APP_PRODUCT') == 'novusurge' ? 'kwh' : 'm³';
-
-        $sc_discounts = collect($data['accounts'])->pluck('sc_discount');
+        $statement = [
+            'transactions' => $transactions,
+            'total' => !empty($transactions)
+                ? array_sum(array_column($transactions, 'amount_due'))
+                : 0,
+            'due_date' => !empty($transactions)
+                ? collect($transactions)
+                    ->pluck('due_date')
+                    ->filter()
+                    ->sortDesc()
+                    ->first()
+                : '',
+            'measurement' => env('APP_PRODUCT') === 'novusurge' ? 'kwh' : 'm³',
+        ];
 
         return view('account-overview.index', compact('my', 'data', 'accounts', 'statement', 'sc_discounts'));
     }
@@ -70,16 +86,11 @@ class AccountOverviewController extends Controller
     {
         $userId = Auth::id();
 
-        // View specific bill by reference number
         if ($reference_no) {
-            $data = $this->meterService::getBill($reference_no);
-            $amount = $data['current_bill']['amount'];
-            $assumed_penalty = $amount * 0.15;
-            $assumed_amount_after_due = $amount + $assumed_penalty;
+            $data = $this->billService->getReading($reference_no);
 
             $data['company_information'] = $this->clientService->getInfo();
-            $data['current_bill']['assumed_penalty'] = $assumed_penalty;
-            $data['current_bill']['assumed_amount_after_due'] = $assumed_amount_after_due;
+            $data = json_decode(json_encode($data), true);
 
             if (!$data) {
                 return redirect()->route('reading.index')->with('alert', [
@@ -100,12 +111,13 @@ class AccountOverviewController extends Controller
         $account_no = $request->query('account_no');
         $view = $request->query('view');
 
-        $clientData = $this->clientService::getData($userId);
+        $clientData = $this->clientService::getAccountData($userId);
         $accounts = $clientData->accounts ?? [];
 
         $validAccountNos = $accounts->pluck('account_no')->toArray();
 
         $isAccountNoValid = !empty($account_no) && in_array($account_no, $validAccountNos);
+        
         $isViewValid = in_array($view, ['unpaid', 'paid']);
 
         if ((!$isAccountNoValid) && !$isViewValid) {
@@ -159,7 +171,7 @@ class AccountOverviewController extends Controller
                     return $row['address'] ?? 'N/A';
                 })
                 ->editColumn('property_type', function ($row) {
-                    return $row['property_type'] ?? 'N/A';
+                    return $row['property_types']['name'] ?? 'N/A';
                 })
                 ->editColumn('date_connected', function ($row) {
                     return $row['date_connected'] ?? 'N/A';

@@ -20,8 +20,6 @@ return new class extends Migration
             $table->string('account_no');
             $table->tinyText('address')
                 ->nullable();
-            $table->string('property_type')
-                ->nullable();
             $table->integer('rate_code');
             $table->string('status');
             $table->string('meter_brand')

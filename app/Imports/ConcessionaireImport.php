@@ -73,7 +73,6 @@ class ConcessionaireImport implements
                     'zone'            => $row['zone'] ?? null,
                     'account_no'      => $row['account_no'] ?? null,
                     'address'         => $row['address'] ?? null,
-                    'property_type'   => $this->getPropertyType($row['rate_code'] ?? null),
                     'rate_code'       => $row['rate_code'] ?? null,
                     'status'          => $row['status'] ?? null,
                     'meter_brand'     => $row['meter_brand'] ?? null,
@@ -108,27 +107,6 @@ class ConcessionaireImport implements
         } catch (\Exception $e) {
             return null;
         }
-    }
-
-    protected function getPropertyType($rateCode): ?int
-    {
-        return match((int) $rateCode) {
-            12 => 1,
-            13 => 2,
-            15 => 3,
-            16 => 4,
-            19 => 5,
-            22 => 6,
-            32 => 7,
-            34 => 8,
-            37 => 9,
-            38 => 10,
-            42 => 11,
-            63 => 12,
-            64 => 13,
-            67 => 14,
-            default => null,
-        };
     }
 
     public function headingRow(): int

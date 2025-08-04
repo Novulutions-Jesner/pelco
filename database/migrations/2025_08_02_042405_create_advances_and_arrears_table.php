@@ -13,17 +13,19 @@ return new class extends Migration
     {
         Schema::create('advances', function (Blueprint $table) {
             $table->id();
-            $table->string('account_no');
-            $table->decimal('amount', 10, 2);
-            $table->decimal('balance', 10, 2);
+            $table->string('account_no')
+                ->unique();;
+            $table->string('amount');
+            $table->string('balance');
             $table->boolean('isActive')->default(true);
             $table->timestamps();
         });
 
         Schema::create('outstanding_balance', function(Blueprint $table) {
             $table->id();
-            $table->string('account_no');
-            $table->decimal('amount', 10, 2);
+            $table->string('account_no')
+                ->unique();;
+            $table->string('amount');
             $table->boolean('isActive')->default(true);
             $table->timestamps();
         });

@@ -65,12 +65,12 @@
             <div style="width: 100%; height: 1px; margin: 10px 0 10px 0; border-bottom: 1px dashed black;"></div>                    
             <div>
                 <div style="display: flex; justify-content: space-between;">
-                    <div style="text-transform: uppercase">Previous Reading</div>
-                    <div style="text-transform: uppercase">{{$data['bill']['previous_reading'] ?? 'N/A'}}</div>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
                     <div style="text-transform: uppercase">Present Reading</div>
                     <div style="text-transform: uppercase">{{$data['bill']['present_reading'] ?? '0'}}</div>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <div style="text-transform: uppercase">Previous Reading</div>
+                    <div style="text-transform: uppercase">{{$data['bill']['previous_reading'] ?? 'N/A'}}</div>
                 </div>
                 <div class="oversized" style="display: flex; justify-content: space-between; margin-top: 5px">
                     <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">Cub. M Used</div>
@@ -92,10 +92,7 @@
 
                 @forelse($breakdowns as $breakdown)
                     @php
-                        if (strtolower($breakdown['name']) === 'system fee') {
-                            continue;
-                        }
-                        if (strtolower($breakdown['name']) === 'advances') {
+                        if (strtolower($breakdown['name']) === 'advance') {
                             continue;
                         }
                     @endphp
@@ -103,7 +100,7 @@
                         <div style="text-transform: uppercase">{{$breakdown['name']}}</div>
                         <div style="text-transform: uppercase">{{$breakdown['amount']}}</div>
                     </div>
-                @empty
+                    @empty
 
                 @endforelse
 
@@ -120,12 +117,6 @@
                 @empty
 
                 @endforelse
-                @if(!empty($data['current_bill']['advances']))
-                    <div style="display: flex; justify-content: space-between; margin: 5px 0 5px 0;">
-                        <div>Advances</div>
-                        <div>- ({{$data['current_bill']['advances']}})</div>
-                    </div>
-                @endif
                 <div style="display: flex; justify-content: space-between;">
                     <div style="text-transform: uppercase;">2% Franchise Tax:</div>
                     <div style="text-transform: uppercase;">0</div>
@@ -142,6 +133,18 @@
                     <div style="text-transform: uppercase;">{{$arrears}}</div>
                 </div>
             @endif
+            @forelse($breakdowns as $breakdown)
+                @php
+                    if (strtolower($breakdown['name']) != 'advance') {
+                        continue;
+                    }
+                @endphp
+                <div style="display: flex; justify-content: space-between;">
+                    <div style="text-transform: uppercase">{{$breakdown['name']}}</div>
+                    <div style="text-transform: uppercase">- ({{$breakdown['amount']}})</div>
+                </div>
+                @empty
+            @endforelse
             <div style="margin: 5px 0 5px 0; width: 100%; height: 1px; border-bottom: 1px dashed black;"></div>                    
             <div class="oversized" style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="text-transform: uppercase; font-size: 20px; font-weight: 800;">Amount Due:</div>

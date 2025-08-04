@@ -57,7 +57,7 @@ class ConcessionaireController extends Controller
             'value' => $toSearch
         ];
 
-        $collection = collect($this->clientService::getData(null, $zone, $search))
+        $collection = collect($this->clientService::getAccountData(null, $zone, $search))
             ->flatten(2); 
 
         $currentPage = LengthAwarePaginator::resolveCurrentPage();
@@ -146,7 +146,7 @@ class ConcessionaireController extends Controller
 
     public function edit(int $id) {
 
-        $data = $this->clientService::getData($id);
+        $data = $this->clientService::getAccountData($id);
 
         $property_types = $this->propertyTypesService::getData();
         $status_code = $this->clientService::getStatusCode();

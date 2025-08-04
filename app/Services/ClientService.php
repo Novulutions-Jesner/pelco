@@ -17,43 +17,43 @@ class ClientService {
         return ClientInformations::first()->toArray() ?? [];
     }
 
-    // public static function getData($id = null, $zone = null, $search = null)
-    // {
+    public static function getAccountData($id = null, $zone = null, $search = null)
+    {
+        if (!is_null($id)) {
+            return User::with(['accounts', 'accounts.property_types'])
+                ->find($id);
+        }
 
-    //     if (!is_null($id)) {
-    //         return User::with(['accounts.sc_discount', 'accounts.property_types'])
-    //             ->where('id', $id)
-    //             ->first();
-    //     }
+        $query = User::with(['accounts.property_types'])
+            ->withCount('accounts')
+            ->where('isActive', true);
 
-    //     $isAllZone = $zone === 'all';
+        if (!empty($zone) && $zone !== 'all') {
+            $query->whereHas('accounts', function ($subQuery) use ($zone) {
+                $subQuery->where('zone', 'like', '%' . $zone . '%');
+            });
+        }
 
-    //     return User::with(['accounts.property_types'])
-    //         ->withCount('accounts')
-    //         ->where('isActive', true)
-    //         ->when(!empty($zone) && !$isAllZone, function ($query) use ($zone) {
-    //             $query->whereHas('accounts', function ($subQuery) use ($zone) {
-    //                 $subQuery->where('zone', 'like', '%' . $zone . '%');
-    //             });
-    //         })
-    //         ->when(!empty($search['value']) && !empty($search['parameter']), function ($query) use ($search) {
-    //             $query->where(function ($q) use ($search) {
-    //                 foreach ($search['parameter'] as $param) {
-    //                     if (in_array($param, ['name'])) {
-    //                         $q->orWhere($param, 'like', '%' . $search['value'] . '%');
-    //                     } elseif (in_array($param, ['account_no', 'address'])) {
-    //                         $q->orWhereHas('accounts', function ($subQ) use ($param, $search) {
-    //                             $subQ->where($param, 'like', '%' . $search['value'] . '%');
-    //                         });
-    //                     }
-    //                 }
-    //             });
-    //         })
-    //         ->get();
-    // }
+        if (!empty($search['value']) && !empty($search['parameter'])) {
+            $query->where(function ($q) use ($search) {
+                foreach ($search['parameter'] as $param) {
+                    if ($param === 'name') {
+                        $q->orWhere($param, 'like', '%' . $search['value'] . '%');
+                    } elseif (in_array($param, ['account_no', 'address'])) {
+                        $q->orWhereHas('accounts', function ($subQ) use ($param, $search) {
+                            $subQ->where($param, 'like', '%' . $search['value'] . '%');
+                        });
+                    }
+                }
+            });
+        }
+
+        return $query->get();
+    }
 
     public function getData(array $filter)
     {
+
         $query = UserAccounts::with('user');
 
         if (!empty($filter['zone']) && strtolower($filter['zone']) !== 'all') {

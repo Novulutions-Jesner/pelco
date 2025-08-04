@@ -179,7 +179,8 @@ class SupportTicketController extends Controller {
             })
             ->addColumn('actions', function ($row) {
 
-                $prefix = Auth::user()->user_type == 'client' ? 'client' : 'admin';
+                $prefix = Auth::user()->user_type == 'admin' ? 'admin' : 'concessionaire';
+
 
                 $viewBtn = '<button type="button" class="btn-view btn btn-primary fw-bold text-uppercase px-4 py-2 text-white view-btn" data-id="' . $row->id . '">View</button>';
                 $deleteBtn = '<button type="button" class="btn-delete btn btn-danger fw-bold text-uppercase px-4 py-2 text-white remove-btn" data-id="' . $row->id . '">Delete</button>';
@@ -187,12 +188,12 @@ class SupportTicketController extends Controller {
 
                 if (Auth::guard('admins')->check()) { 
                     
-                    return Auth::user()->user_type == 'client'
+                    return Auth::user()->user_type == 'concessionaire'
                         ? "<div class='d-flex gap-2'>{$viewBtn} {$deleteBtn}</div>"
                         : "<div class='d-flex gap-2'>{$viewBtn} {$respondBtn} {$deleteBtn}</div>";
                 }
 
-                return "<div class='d-flex gap-2'>{$viewBtn}</div>"; 
+                return "<div class='d-flex gap-2'>{$viewBtn} {$deleteBtn}</div>"; 
             })
             ->rawColumns(['status', 'actions']) 
             ->make(true);

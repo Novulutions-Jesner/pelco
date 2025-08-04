@@ -35,18 +35,17 @@ class DashboardController extends Controller
         $users = $this->dashboardService->getAllUsers() ?? [];
         $readings = $this->meterService->getReport() ?? collect([]);
 
-        // Safely calculate totals with casting to float
-        $total_transactions = $readings->sum(fn($reading) => (float) ($reading['bill']['amount_due'] ?? 0));
+        $total_transactions = $readings->sum(fn($reading) => (float) ($reading->bill_total ?? 0));
         
         $total_unpaid = $readings
             ->where('bill.isPaid', false)
-            ->sum(fn($r) => (float) ($r['bill']['amount_due'] ?? 0));
+            ->sum(fn($r) => (float) ($r->bill_total ?? 0));
         
         $total_paid = $readings
             ->where('bill.isPaid', true)
-            ->sum(fn($r) => (float) ($r['bill']['amount_due'] ?? 0));
+            ->sum(fn($r) => (float) ($r->bill_total ?? 0));
         
-        $total_payments = $readings->sum(fn($r) => (float) ($r['bill']['amount_due'] ?? 0));
+        $total_payments = $readings->sum(fn($r) => (float) ($r->bill_total ?? 0));
 
         $data = [
             'admins' => $users['admins'] ?? [],

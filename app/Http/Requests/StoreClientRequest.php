@@ -30,7 +30,6 @@ class StoreClientRequest extends FormRequest
 
             'accounts' => 'required|array',
             'accounts.*.account_no' => 'required|unique:concessioner_accounts,account_no',
-            'accounts.*.property_type' => 'required|exists:property_types,id',
             'accounts.*.address' => 'required|string|max:255',
             'accounts.*.rate_code' => 'required|numeric|gt:0',
             'accounts.*.status' => 'required|in:AB,BL,ID,IV',
@@ -55,8 +54,6 @@ class StoreClientRequest extends FormRequest
             'accounts.required' => 'Atleast one account is required',
             'accounts.*.account_no.required' => 'The account number is required.',
             'accounts.*.account_no.unique' => 'The account number must be unique.',
-            'accounts.*.property_type.required' => 'The property type is required.',
-            'accounts.*.property_type.exists' => 'The selected property type is invalid.',
             'accounts.*.address.required' => 'The address is required.',
             'accounts.*.rate_code.required' => 'The rate code is required.',
             'accounts.*.rate_code.numeric' => 'The rate code must be a number.',

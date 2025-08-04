@@ -197,7 +197,7 @@
                                                         </div>
                                                         <div class="text-end">
                                                             <div class="fw-bold">
-                                                                PHP {{number_format($transactions['amount'], 2)}}
+                                                                PHP {{number_format($transactions['amount_due'], 2)}}
                                                             </div>
                                                         </div>
                                                     </div>

@@ -127,7 +127,8 @@ class PaymentController extends Controller
             }
 
             try {
-                $importInstance = new PreviousBillingImport($sheetName);
+                
+                $importInstance = new PreviousBillingImport($sheetName, $this->billService);
 
                 Excel::import(new class($importInstance, $sheetName) implements \Maatwebsite\Excel\Concerns\WithMultipleSheets {
                     private $importInstance;
