@@ -238,7 +238,8 @@ class MeterService {
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('readings.account_no', 'like', "%$search%")
-                ->orWhere('users.name', 'like', "%$search%");
+                    ->orWhere('users.name', 'like', "%$search%")
+                    ->orWhere('bill.reference_no', 'like', "%$search%");
             });
         }
 
@@ -297,7 +298,8 @@ class MeterService {
 
         if (!empty($search)) {
             $query->where('readings.account_no', 'like', "%$search%")
-                ->orWhere('users.name', 'like', "%$search%");
+                ->orWhere('users.name', 'like', "%$search%")
+                ->orWhere('bill.reference_no', 'like', "%$search%");
         }
 
         $bills = $query->get();

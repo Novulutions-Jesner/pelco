@@ -51,7 +51,7 @@
                         <input type="month" name="month" id="date" class="form-control" value="{{$date}}">
                     </div>
                     <div class="col-12 col-md-3">
-                        <label class="mb-1">Search <span class="text-muted ms-1">[account no | name]</span></label>
+                        <label class="mb-1">Search <span class="text-muted ms-1">[reference no | account no | name]</span></label>
                         <div class="position-relative">
                             <input 
                                 type="text" 
@@ -80,10 +80,9 @@
                     <table class="table table-bordered table-striped w-100 mt-4">
                         <thead>
                             <tr>
-                                <th>#</th>
+                                <th>Reference No</th>   
                                 <th>Account No</th>
                                 <th>Name</th>
-                                <th>Zone</th>
                                 <th>Billing Period</th>
                                 <th>Bill Date</th>
                                 <th>Amount</th>
@@ -94,10 +93,9 @@
                         <tbody>
                             @forelse ($data as $index => $row)
                                 <tr>
-                                    <td>{{ $index + 1 }}</td>
+                                    <td>{{ $row->reference_no }}</td>
                                     <td>{{ $row->account_no ?? 'N/A' }}</td>
                                     <td>{{ $row->name }}</td>
-                                    <td>{{ $row->zone ?? 'N/A' }}</td>
                                     <td>
                                         @if ($row->bill_period_from && $row->bill_period_to)
                                             {{ \Carbon\Carbon::parse($row->bill_period_from)->format('M d, Y') }}

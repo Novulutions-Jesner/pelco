@@ -34,7 +34,7 @@
                         <input type="month" name="month" id="date" class="form-control" value="{{$date}}">
                     </div>
                     <div class="col-12 col-md-4">
-                        <label class="mb-1">Search <span class="text-muted ms-1">[account no | name]</span></label>
+                        <label class="mb-1">Search <span class="text-muted ms-1">[reference no | account no | name]</span></label>
                         <div class="position-relative">
                             <input 
                                 type="text" 
@@ -62,6 +62,7 @@
                 <table class="w-100 table table-bordered table-hover mt-4">
                     <thead>
                         <tr>
+                            <th>Reference No</th>
                             <th>Account No</th>
                             <th>Name</th>
                             <th>Previous Reading</th>
@@ -74,6 +75,7 @@
                     <tbody>
                         @forelse ($data as $index => $row)
                              <tr>
+                                <td>{{ $row->reference_no }}</td>
                                 <td>{{ $row->account_no }}</td>
                                 <td>{{ $row->name ?? 'N/A' }}</td>
                                 <td>{{ $row->previous_reading }}</td>
