@@ -29,12 +29,11 @@ class MeterController extends Controller
 
     public function search(Request $request) {
         $payload = $request->all();
-
         try {
             $response = $this->clientService->getData($payload);
-            return response($response);
-        } catch (\Exceptoin $e) {
-            return response(['message' => 'store failed', 'status' => 'failed'], 500);
+            return response()->json($response);
+        } catch (\Exception $e) {
+            return response(['status' => 'error', 'message' => $e->getMessage()]);
         }
     }
 
@@ -49,9 +48,9 @@ class MeterController extends Controller
             $response = $this->billService->generateReading($payload);
             DB::commit();
             return response($response);
-        } catch (\Exceptoin $e) {
+        } catch (\Exception $e) {
             DB::rollback();
-            return response(['message' => 'store failed', 'status' => 'failed'], 500);
+            return response(['status' => 'error', 'message' => $e->getMessage()]);
         }
 
     }
@@ -61,8 +60,8 @@ class MeterController extends Controller
         try {
             $response = $this->billService->getReading($reference_no);
             return response($response);
-        } catch (\Exceptoin $e) {
-            return response(['message' => 'store failed', 'status' => 'failed'], 500);
+        } catch (\Exception $e) {
+            return response(['status' => 'error', 'message' => $e->getMessage()]);
         }
 
     }
@@ -71,8 +70,8 @@ class MeterController extends Controller
         try {
             $response = $this->billService->lastReading($account_no);
             return response($response);
-        } catch (\Exceptoin $e) {
-            return response(['message' => 'store failed', 'status' => 'failed'], 500);
+        } catch (\Exception $e) {
+            return response(['status' => 'error', 'message' => $e->getMessage()]);
         }
 
     }

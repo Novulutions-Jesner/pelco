@@ -60,7 +60,6 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="recent-reading-container"></div>   
                     </div>
                     <div class="mb-5" style="width: 100%">
                         <div class="concessionaire-result">
@@ -103,11 +102,9 @@
     const limit = 50;
     let isLoading = false;
     let hasMoreData = true;
-    let didScrollToPreviousAccount = false;
     const isReRead = '{{$isReRead ? 'true' : 'false'}}';
     const reference_no = '{{$reference_no}}';
-    const recentReading = @json(session('recent_reading'))
-    
+
     $(function () {
 
 
@@ -118,86 +115,7 @@
             }, 100);
         @endif
 
-
-        $(document).on('click', '#showReadUnread', function () {
-            const $btn = $(this);
-            const originalText = $btn.text();
-            const monthYear = $('#targetDate').val();
-
-            if (monthYear == '') {
-                alert('error', 'No month selected');
-                return;
-            }
-
-            $btn.text('Please wait...').prop('disabled', true);
-
-            const date = new Date(`${monthYear}-01`);
-            const formattedMonthYear = date.toLocaleString('default', { month: 'long', year: 'numeric' });
-
-            $.get('{{ route(Route::currentRouteName()) }}', {
-                targetDate: monthYear,
-                isGetReadUnread: true
-            }, function (response) {
-                $('#readUnreadModal').remove();
-
-                const modalHtml = `
-                    <div class="modal fade" id="readUnreadModal" tabindex="-1" aria-labelledby="readUnreadModalLabel" aria-hidden="true">
-                        <div class="modal-dialog modal-lg">
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <h5 class="modal-title">View Read and Unread For ${formattedMonthYear}</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <ul class="nav nav-pills" id="readUnreadTabs" role="tablist">
-                                        <li class="nav-item" role="presentation">
-                                            <button class="nav-link text-uppercase px-4 active" id="unread-tab" data-bs-toggle="tab" data-bs-target="#unread" type="button" role="tab">Unread</button>
-                                        </li>
-                                        <li class="nav-item" role="presentation">
-                                            <button class="nav-link text-uppercase px-4" id="read-tab" data-bs-toggle="tab" data-bs-target="#read" type="button" role="tab">Read</button>
-                                        </li>
-                                    </ul>
-                                    <div class="tab-content mt-3">
-                                        <div class="tab-pane fade show active" id="unread" role="tabpanel">
-                                            <div id="unread-list" style="max-height: 600px; overflow-y: auto;"></div>
-                                        </div>
-                                        <div class="tab-pane fade" id="read" role="tabpanel">
-                                            <div id="read-list" style="max-height: 600px; overflow-y: auto;"></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>`;
-
-                $('body').append(modalHtml);
-
-                function renderAccountCards(data) {
-                    if (!data.length) {
-                        return '<div class="text-muted text-center py-3 text-uppercase">No records found.</div>';
-                    }
-
-                    return data.map(item => `
-                        <div class="card mb-2 shadow-sm">
-                            <div class="card-body p-3">
-                                <h6 class="card-title mb-1"><strong>${item.name}</strong></h6>
-                                <p class="mb-1"><strong>Account No:</strong> ${item.account_no}</p>
-                                <p class="mb-1"><strong>Address:</strong> ${item.address}</p>
-                                <p class="mb-0"><strong>Meter No:</strong> ${item.meter_no}</p>
-                            </div>
-                        </div>
-                    `).join('');
-                }
-
-                $('#unread-list').html(renderAccountCards(response.unread || []));
-                $('#read-list').html(renderAccountCards(response.read || []));
-
-                const modal = new bootstrap.Modal(document.getElementById('readUnreadModal'));
-                modal.show();
-            }).always(function () {
-                $btn.text(originalText).prop('disabled', false);
-            });
-        });
+        const token = document.querySelector('meta[name="api-token"]').getAttribute('content');
 
         $(document).on('click', '.account-card', function () {
 
@@ -206,67 +124,76 @@
 
             $('#accountAlert').empty();
 
-            $.get(`{{ route('api.meter.previous_bill', 'account_no') }}`.replace('account_no', selectedAccountNo), {}, function (response) {
-                console.log(response);
+            $.ajax({
+                url: `{{ route('api.meter.latest_bill', 'account_no') }}`.replace('account_no', selectedAccountNo),
+                method: 'GET',
+                data: {},
+                headers: { Authorization: 'Bearer ' + token },
+                success: function (response) {
+                    console.log(response);
+                    
+                    const reading = response.reading ?? {}; 
+                    console.log(reading);
+
+                    const previousReading = parseFloat(reading.present_reading ?? 0);
+                    const suggestedNextMonth = response.reading_month ?? '';
+                    const sc_expired_date = reading.sc_expired_date ?? null;
                 
-                const reading = response.reading ?? {}; 
+                    $('#accountModal .modal-title').html('Proceed Reading');
 
-                console.log(reading);
-
-                const previousReading = parseFloat(reading.present_reading ?? 0);
-                const suggestedNextMonth = response.reading_month ?? '';
-                const sc_expired_date = reading.sc_expired_date ?? null;
-            
-                $('#accountModal .modal-title').html('Proceed Reading');
-
-                let modalContent = `
-                    <p class="mb-1"><strong class="text-uppercase">Account No:</strong> ${account.account_no}</p>
-                    <p class="mb-1"><strong class="text-uppercase">Name:</strong> ${account.user?.name ?? 'N/A'}</p>
-                    <p class="mb-1"><strong class="text-uppercase">Address:</strong> ${account.address ?? 'N/A'}</p>
-                    `
-                    if(sc_expired_date != null) {
-                        modalContent += `<div class="text-uppercase fw-bold mt-3  text-center py-2 px-3 alert alert-warning">Senior citizen discount will be expired on ${sc_expired_date}</div`
+                    let modalContent = `
+                        <p class="mb-1"><strong class="text-uppercase">Account No:</strong> ${account.account_no}</p>
+                        <p class="mb-1"><strong class="text-uppercase">Name:</strong> ${account.user?.name ?? 'N/A'}</p>
+                        <p class="mb-1"><strong class="text-uppercase">Address:</strong> ${account.address ?? 'N/A'}</p>
+                    `;
+                    if (sc_expired_date != null) {
+                        modalContent += `<div class="text-uppercase fw-bold mt-3 text-center py-2 px-3 alert alert-warning">Senior citizen discount will be expired on ${sc_expired_date}</div>`;
                     }
-                modalContent+=`
-                    <hr>
-                    <div class="row mt-3">
-                        @if(env('IS_TEST_READING')) 
+                    modalContent += `
+                        <hr>
+                        <div class="row mt-3">
+                            @if(env('IS_TEST_READING')) 
+                                <div class="col-md-12 mb-3">
+                                    <label for="reading_month" class="form-label">Reading Month</label>
+                                    <input type="date" class="form-control h-extend" id="reading_month" name="reading_month" value="${suggestedNextMonth}" placeholder="########">
+                                </div>
+                            @endif
                             <div class="col-md-12 mb-3">
-                                <label for="reading_month" class="form-label">Reading Month</label>
-                                <input type="date" class="form-control h-extend" id="reading_month" name="reading_month" value="${suggestedNextMonth}" placeholder="########">
+                                <label for="present_reading" class="form-label">Present Reading</label>
+                                <input type="number" class="form-control h-extend" id="present_reading" value="0" placeholder="########">
                             </div>
-                        @endif
-                        <div class="col-md-12 mb-3">
-                            <label for="present_reading" class="form-label">Present Reading</label>
-                            <input type="number" class="form-control h-extend" id="present_reading" value="0" placeholder="########">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="previous_reading" class="form-label">Previous Reading</label>
-                            <input type="text" class="form-control restricted h-extend" id="previous_reading" value="${previousReading}" readonly>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="consumption" class="form-label">Consumption</label>
-                            <input type="text" class="form-control restricted h-extend" id="consumption" value="0" readonly>
-                        </div>
-                        <div class="col-md-12 mb-3">
-                            <label class="form-label d-block">Mark as High Consumption</label>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="is_high_consumption" id="is_high_consumption_yes" value="yes">
-                                <label class="form-check-label" for="is_high_consumption_yes">Yes</label>
+                            <div class="col-md-6 mb-3">
+                                <label for="previous_reading" class="form-label">Previous Reading</label>
+                                <input type="text" class="form-control restricted h-extend" id="previous_reading" value="${previousReading}" readonly>
                             </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="is_high_consumption" id="is_high_consumption_no" value="no" checked>
-                                <label class="form-check-label" for="is_high_consumption_no">No</label>
+                            <div class="col-md-6 mb-3">
+                                <label for="consumption" class="form-label">Consumption</label>
+                                <input type="text" class="form-control restricted h-extend" id="consumption" value="0" readonly>
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label d-block">Mark as High Consumption</label>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="is_high_consumption" id="is_high_consumption_yes" value="yes">
+                                    <label class="form-check-label" for="is_high_consumption_yes">Yes</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="is_high_consumption" id="is_high_consumption_no" value="no" checked>
+                                    <label class="form-check-label" for="is_high_consumption_no">No</label>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="text-end mt-4">
-                        <button type="button" class="btn btn-primary px-5 py-3 text-uppercase fw-bold d-none" id="proceedReading">Proceed</button>
-                    </div>
-                `;
-                $('#accountModalBody').html(modalContent);
-                $('#accountModal').modal('show');
+                        <div class="text-end mt-4">
+                            <button type="button" class="btn btn-primary px-5 py-3 text-uppercase fw-bold d-none" id="proceedReading">Proceed</button>
+                        </div>
+                    `;
+                    $('#accountModalBody').html(modalContent);
+                    $('#accountModal').modal('show');
+                },
+                error: function (xhr) {
+                    console.error('Error fetching previous bill:', xhr);
+                }
             });
+
         });
 
         $(document).on('input', '#present_reading', function () {
@@ -304,18 +231,18 @@
             };
 
             $.ajax({
-                url: '{{ route("api.meter.reading") }}',
+                url: '{{ route('api.meter.reading') }}',
                 type: 'POST',
                 data: JSON.stringify(postData),
                 contentType: 'application/json',
                 headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Authorization': 'Bearer ' + token
                 },
                 success: function (response) {
                     alert(response.status, response.message);
                     $('#accountModal').modal('hide');
                     if (response.redirect_url) {
-                        fetchRecentReading(recentReading);
                         setTimeout(() => {
                             window.open(
                                 response.redirect_url,
@@ -336,18 +263,6 @@
                     }
                     alert('error', errorMsg);
                 }
-            });
-        });
-
-        $(document).on('click', '#clearRecent', function() {
-            $.post('{{ route(Route::currentRouteName()) }}', {
-                isClearRecent: true,
-                _token: '{{ csrf_token() }}'
-            }, function(response) {
-            }).fail(function(xhr) {
-                console.error('Failed to fetch recent reading:', xhr);
-            }).done(function() {
-                fetchRecentReading();
             });
         });
 
@@ -402,8 +317,6 @@
 
         checkIsReRead();            
         fetchAccountData();
-        fetchRecentReading();
-
 
         function checkIsReRead() {
 
@@ -498,155 +411,108 @@
             const searchBy = $('#search_by').val();
             const search = $('#search').val();
 
-            $.get('{{ route("api.meter.search") }}', {
-                zone,
-                filter,
-                search_by: searchBy,
-                search,
-                offset,
-                limit
-            }, function (data) {
-                isLoading = false;
+            $.ajax({
+                url: '{{ route('api.meter.search') }}',
+                method: 'GET',
+                data: {
+                    zone,
+                    filter,
+                    search_by: searchBy,
+                    search,
+                    offset,
+                    limit
+                },
+                headers: {
+                    Authorization: 'Bearer ' + token
+                },
+                success: function (data) {
+                    isLoading = false;
 
-                if (!append) {
-                    $('.concessionaire-list').empty();
-                    offset = 0;
-                    hasMoreData = true;
-                }
-
-                if (!data.length) {
                     if (!append) {
-                        $('.concessionaire-list').html(`
-                            <div class="alert alert-danger text-uppercase text-center shadow" role="alert">
-                                No records found.
-                            </div>
-                        `);
-                        $('.concessionaire-result').html(`
-                            <div class="text-uppercase fw-bold text-muted fst-italic mb-2">
-                                Accounts Found: 0
-                            </div>
-                        `);
+                        $('.concessionaire-list').empty();
+                        offset = 0;
+                        hasMoreData = true;
                     }
-                    hasMoreData = false;
-                    return;
-                }
 
-                if (!append) {
-                    $('.concessionaire-result').html(`
-                        <div class="text-uppercase fw-bold text-muted fst-italic mb-2" data-count="${data.length}">
-                            Accounts Found: ${data.length}
-                        </div>
-                    `);
-                } else {
-                    const $resultDiv = $('.concessionaire-result > div');
-                    const currentCount = parseInt($resultDiv.data('count') || 0);
-                    const newCount = currentCount + data.length;
-                    $resultDiv.data('count', newCount);
-                    $resultDiv.html(`Accounts Found: ${newCount}`);
-                }
-
-                data.forEach((account, index) => {
-                    const status = account.status;
-                    const isActive = status === 'AB';
-
-                    const cardStyle = `
-                        background-color: ${isActive ? '#fff' : '#dc3545'};
-                        cursor: pointer;
-                    `;
-
-                    const textColor = isActive ? '' : 'color: #fff;';
-                    
-                    const dot = isActive 
-                        ? `<div style="width: 12px; height: 12px; border-radius: 50%; position: absolute; top: 18px; right: 25px; background-color: #28a745;"></div>` 
-                        : '';
-
-                    const html = `
-                        <div class="card shadow mb-3 account-card" 
-                            data-account-no="${account.account_no}" 
-                            data-index="${offset + index}" 
-                            style="${cardStyle}" 
-                            data-account='${JSON.stringify(account)}'>
-                            <div class="card-body" style="${textColor}">
-                                ${dot}
-                                <h5 class="card-title mb-0 fw-normal">Account No: ${account.account_no}</h5>
-                                <hr class="my-2 mb-2">
-                                <h5 class="fw-normal">Meter No: ${account.meter_serial_no}</h5>
-                                <h4>${account.user ? account.user.name : 'N/A'}</h4>
-                                <h5 class="fw-normal text-capitalize">${account.address ?? 'N/A'}</h5>
-                            </div>
-                        </div>
-                    `;
-
-                    $('.concessionaire-list').append(html);
-                });
-
-
-                offset += data.length;
-
-                if (data.length < limit) {
-                    hasMoreData = false;
-                }
-
-                if (!didScrollToPreviousAccount && recentReading && !append) {
-                    setTimeout(() => {
-                        const $target = $(`.account-card[data-account-no="${recentReading.account_no}"]`);
-                        if ($target.length) {
-                            $('.concessionaire-list').animate({
-                                scrollTop: $target.offset().top - $('.concessionaire-list').offset().top + $('.concessionaire-list').scrollTop()
-                            }, 500);
-                            $target.css('box-shadow', '0 0 10px 5px #007bff');
+                    if (!data.length) {
+                        if (!append) {
+                            $('.concessionaire-list').html(`
+                                <div class="alert alert-danger text-uppercase text-center shadow" role="alert">
+                                    No records found.
+                                </div>
+                            `);
+                            $('.concessionaire-result').html(`
+                                <div class="text-uppercase fw-bold text-muted fst-italic mb-2">
+                                    Accounts Found: 0
+                                </div>
+                            `);
                         }
-                        didScrollToPreviousAccount = true;
-                    }, 300);
+                        hasMoreData = false;
+                        return;
+                    }
+
+                    if (!append) {
+                        $('.concessionaire-result').html(`
+                            <div class="text-uppercase fw-bold text-muted fst-italic mb-2" data-count="${data.length}">
+                                Accounts Found: ${data.length}
+                            </div>
+                        `);
+                    } else {
+                        const $resultDiv = $('.concessionaire-result > div');
+                        const currentCount = parseInt($resultDiv.data('count') || 0);
+                        const newCount = currentCount + data.length;
+                        $resultDiv.data('count', newCount);
+                        $resultDiv.html(`Accounts Found: ${newCount}`);
+                    }
+
+                    data.forEach((account, index) => {
+                        const status = account.status;
+                        const isActive = status === 'AB';
+
+                        const cardStyle = `
+                            background-color: ${isActive ? '#fff' : '#dc3545'};
+                            cursor: pointer;
+                        `;
+
+                        const textColor = isActive ? '' : 'color: #fff;';
+                        
+                        const dot = isActive 
+                            ? `<div style="width: 12px; height: 12px; border-radius: 50%; position: absolute; top: 18px; right: 25px; background-color: #28a745;"></div>` 
+                            : '';
+
+                        const html = `
+                            <div class="card shadow mb-3 account-card" 
+                                data-account-no="${account.account_no}" 
+                                data-index="${offset + index}" 
+                                style="${cardStyle}" 
+                                data-account='${JSON.stringify(account)}'>
+                                <div class="card-body" style="${textColor}">
+                                    ${dot}
+                                    <h5 class="card-title mb-0 fw-normal">Account No: ${account.account_no}</h5>
+                                    <hr class="my-2 mb-2">
+                                    <h5 class="fw-normal">Meter No: ${account.meter_serial_no}</h5>
+                                    <h4>${account.user ? account.user.name : 'N/A'}</h4>
+                                    <h5 class="fw-normal text-capitalize">${account.address ?? 'N/A'}</h5>
+                                </div>
+                            </div>
+                        `;
+
+                        $('.concessionaire-list').append(html);
+                    });
+
+                    offset += data.length;
+
+                    if (data.length < limit) {
+                        hasMoreData = false;
+                    }
+                },
+                error: function (jqXHR, textStatus, errorThrown) {
+                    isLoading = false;
+                    console.error('Error fetching data:', textStatus, errorThrown);
                 }
-            }).fail((jqXHR, textStatus, errorThrown) => {
-                isLoading = false;
-                console.error('Error fetching data:', textStatus, errorThrown);
             });
         }
 
-        function fetchRecentReading() {
-            $.get('{{ route(Route::currentRouteName()) }}', {
-                isGetRecentReading: true
-            }, function(response) {
-                if (!$.isEmptyObject(response)) {
-                    renderRecentReadingCard(response);
-                } else {
-                    $('#recent-reading-container').empty();
-                }
-            }).fail(function(xhr) {
-                console.error('Failed to fetch recent reading:', xhr);
-            });
-        }
-
-        function renderRecentReadingCard(data) {
-            if (!data) return;
-
-            const formattedDate = data.timestamp 
-                ? new Date(data.timestamp).toLocaleString('en-US', {
-                    year: 'numeric', month: 'long', day: '2-digit',
-                    hour: '2-digit', minute: '2-digit', hour12: true
-                }).replace(',', ' at') 
-                : '';
-
-            const card = $(`
-                <div class="card shadow mb-3 account-card mt-4 border-3 border-primary" style="cursor: pointer">
-                    <div class="card-body">
-                        <button class="btn btn-danger" id="clearRecent" style="position: absolute; top: 10px; right: 10px;">
-                            <i class='bx bx-trash'></i>
-                        </button>
-                        <h5 class="card-title mb-0 fw-normal text-uppercase py-2 fw-bold">Recent Reading</h5>
-                        <hr class="my-2 mb-2">
-                        <h5 class="fw-normal">Account No: ${data.account_no}</h5>
-                        <h4>${data.name}</h4>
-                        <h5 class="fw-normal text-capitalize">${data.address}</h5>
-                        <small>${formattedDate}</small>
-                    </div>
-                </div>
-            `);
-
-            $('#recent-reading-container').html(card);
-        }
 
     });
 </script>

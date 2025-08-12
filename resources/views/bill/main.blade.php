@@ -220,8 +220,8 @@
         
             @php
                 $bill = $data['bill']['created_at'] ?? null;
-                $start = $data['client']['sc_discount']['effective_date'] ?? null;
-                $end = $data['client']['sc_discount']['expired_date'] ?? null;
+                $start = $data['discount_information']['effective_date'] ?? null;
+                $end = $data['discount_information']['expired_date'] ?? null;
             @endphp
 
             @php
@@ -245,89 +245,15 @@
 
             @if (!empty($remarks))
                 <div style="margin: 20px 0 16px 0; display: flex; justify-content: center; align-items: center;">
-                    <div style="color: red; text-transform: uppercase; text-align: center; font-style: italic; font-weight: 500;">
+                    <div style="color: red; text-transform: uppercase; text-align: center; font-style: italic; font-size:14px; font-weight: 800;">
                         REMARKS: {{ implodeWithAnd($remarks) }}
                     </div>
                 </div>
             @endif
             <div style="margin: 10px 0 0 0; display: flex; justify-content: center; align-items: center;">
-                <div class="remarker-note" style="background-color: #000; padding: 8px 10px; color: #fff; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 20px;">This is NOT valid as Official Receipt</div>
+                <div class="remarker-note" style="background-color: #000; padding: 8px 10px; color: #fff; font-size: 14px; font-weight: 800; text-transform: uppercase; margin-bottom: 20px;">This is NOT valid as Official Receipt</div>
             </div>
             <div style="margin: 5px 0 5px 0; width: 100%; height: 1px; border-bottom: 1px dashed black;"></div>                    
         </div>                    
     </div>
 </div>
-<style>
-
-    .print-controls {
-        a, button {
-            font-size: 14px !important;
-            font-weight: 600;
-        }
-    }
-
-    @import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap");
-
-    .web-logo {
-        width: 90px;
-        margin: 0 auto 10px auto !important;
-    }
-
-    .print-logo {
-        display: none !important;
-    }
-
-    @media print {
-        
-        @page {
-            margin: 0mm 5mm 10mm 0mm;
-        }
-        
-        .oversized div {
-            font-size: 15px !important;
-            font-weight: 800 !important;
-        }
-
-        .oversized-2 ul li {
-            font-size: 10px !important;
-            font-weight: 800 !important;
-        }
-
-        body * {
-            padding: 0px !important;
-            box-shadow: none !important;
-            visibility: visible !important;
-            font-size: 10px !important;
-            font-weight: 600;
-            font-family: monospace;
-        }
-
-        .navbar, header, .print-controls {
-            display: none !important;
-        }
-
-        .isPaid {
-            display: none;
-            visibility: hidden;
-        }
-
-        svg {
-            width: 80px !important;
-        }
-
-        .web-logo {
-            display: none !important;
-        }
-
-        .remarker-note {
-            color: #000 !important;
-        }
-
-        .print-logo {
-            width: 100px;
-            margin: 0 auto 10px auto !important;
-            display: block !important;
-        }
-        
-    }
-</style>

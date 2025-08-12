@@ -1,15 +1,16 @@
 <IfModule mod_rewrite.c>
-    
-    RewriteBase /bacolor
+    Options +FollowSymLinks
+    RewriteEngine On
+    RewriteBase /bacolor/
 
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
-    RewriteEngine On
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
-
     RewriteRule ^ index.php [L]
 </IfModule>

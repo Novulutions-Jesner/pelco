@@ -43,7 +43,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('payment_breakdown_penalty');
+        Schema::dropIfExists('customer_payment_breakdown');
         Schema::dropIfExists('payment_breakdowns');
     }
 };

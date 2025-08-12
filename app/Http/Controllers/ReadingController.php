@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PaymentBreakdown;
 use App\Models\PaymentServiceFee;
 use App\Models\User;
 use App\Models\Bill;
@@ -27,7 +26,6 @@ class ReadingController extends Controller
 {
     public $meterService;
     public $billService;
-    public $paymentBreakdownService;
     public $clientService;
     public $paymentServiceFee;
     public $generateService;
@@ -36,28 +34,13 @@ class ReadingController extends Controller
 
     public function __construct(MeterService $meterService, 
         BillService $billService, 
-        PaymentBreakdown $paymentBreakdownService, 
         PaymentServiceFee $paymentServiceFee,
         GenerateService $generateService,
         ClientService $clientService)
     {
 
-        $this->middleware(function ($request, $next) {
-            $method = $request->route()->getActionMethod(); 
-    
-            if (!in_array($method, ['show'])) {
-                if (!Gate::any(['admin', 'technician'])) {
-                    abort(403, 'Unauthorized');
-                }
-            }
-            $this->user = Auth::user();
-
-            return $next($request);
-        });
-
         $this->meterService = $meterService;
         $this->billService = $billService;
-        $this->paymentBreakdownService = $paymentBreakdownService;
         $this->paymentServiceFee = $paymentServiceFee;
         $this->generateService = $generateService;
         $this->clientService = $clientService;
@@ -68,41 +51,11 @@ class ReadingController extends Controller
     public function index(Request $request) 
     {
 
-        if($request->ajax()) {
-            
-            $payload = $request->all();
+        $this->user = Auth::user();
 
-            if(isset($payload['isGetRecentReading']) && $payload['isGetRecentReading'] == true) {
-                $response = session('recent_reading') ?? null;
-                return response()->json($response);
-            }
-
-                if(isset($payload['isGetReadUnread']) && $payload['isGetReadUnread'] == true) {
-                    $response = $this->meterService->getReadUnread($payload['targetDate']);
-                    return response()->json($response);
-                }
-
-            $response = $this->meterService->filterAccount($request->all());
-            return response()->json($response);
-        }
-
-        $isReRead = !empty($request->input('re-read')) && !empty($request->input('reference_no')) ? true : false;
-        $reference_no = $request->input('reference_no') ?? null;
-
-        if($isReRead) {
-            $bill = $this->billService->getReading($reference_no);
-            if(isset($bill['status']) && $bill['status'] == 'error') {
-                return redirect()->route('reading.index');
-            }
-        }
-
-        if($this->user->user_type == 'technician') {
-            $zones = json_decode($this->user->zones, true);
-            $zones = $this->meterService->getZones($zones);
-        } else {
-            $zones = $this->meterService->getZones();
-        }
-
+        $isReRead = false;
+        $reference_no = 123;
+        $zones = [];
 
         return view('reading.index', compact('isReRead', 'reference_no', 'zones'));
     }
@@ -112,7 +65,9 @@ class ReadingController extends Controller
 
         $data = $this->billService->getReading($reference_no);
 
-        if(!$data) {
+        $isLatest = false;
+
+        if(empty($data['bill'])) {
             return redirect()->back()->with('alert', [
                 'status' => 'error',
                 'message' => 'No bill found'
@@ -133,8 +88,17 @@ class ReadingController extends Controller
         $data['company_information'] = $this->clientService->getInfo();
         $data = json_decode(json_encode($data), true);
 
+        $account_no = $data['bill']['account_no'];
+
+        $latest_reading = Reading::where('account_no', $account_no)->latest()->first();
+
+        if($data['bill']['id'] === $latest_reading->id) {
+            $isLatest = true;
+        }
+
         $isReRead = [
             'status' => $data['bill']['isReRead'] ?? false,
+            'isLatest' => $isLatest,
             'reference_no' => $data['bill']['reread_reference_no'] ?? null
         ];
         
@@ -143,8 +107,8 @@ class ReadingController extends Controller
 
     public function report(Request $request) 
     {
-        if($this->user->user_type == 'technician') {
-             $zones = json_decode($this->user->zones, true);
+        if(Auth::user()->user_type == 'technician') {
+            $zones = json_decode($this->user->zones, true);
             $zones = $this->meterService->getZones($zones);
         } else {
             $zones = $this->meterService->getZones();
@@ -156,9 +120,24 @@ class ReadingController extends Controller
         $toSearch = $request->search ?? '';
         $date = $request->date ?? $this->meterService->getLatestReadingMonth();
 
-
         $collection = collect($this->meterService::getReport($zone, $date, $toSearch))
             ->flatten(2); 
+
+        foreach ($zones as $zn) {
+
+            $totalConcessionnairesPerZone = DB::table('concessioner_accounts')
+                                            ->where('zone', $zn['zone'])
+                                            ->where('status', 'AB')
+                                            ->count();
+            
+            $count = DB::table('readings')
+                ->where('zone', $zn['zone'])
+                ->whereYear('created_at', date('Y', strtotime($date)))
+                ->whereMonth('created_at', date('m', strtotime($date)))
+                ->count();
+
+            $zn['count'] = $count . ' / ' . $totalConcessionnairesPerZone;
+        }
 
         $currentPage = LengthAwarePaginator::resolveCurrentPage();
         $currentItems = $collection->slice(($currentPage - 1) * $entries, $entries)->values();

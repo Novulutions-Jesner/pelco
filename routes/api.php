@@ -4,7 +4,6 @@ use App\Http\Controllers\Api\CallbackController;
 use App\Http\Controllers\Api\InspectionController;
 use App\Http\Controllers\Api\LoginController;
 use App\Http\Controllers\Api\MeterController;
-use App\Http\Controllers\Api\ReprintController;
 use App\Http\Controllers\Api\SyncController;
 use App\Http\Controllers\PaymentController;
 use Illuminate\Http\Request;
@@ -32,13 +31,8 @@ Route::fallback(function () {
 Route::post('login', [LoginController::class, 'login']);
 Route::post('logout', [LoginController::class, 'logout']);
 
-// Route::post('transaction/callback', [CallbackController::class, 'save'])
-//     ->name('transaction.callback');
-// Route::post('payment/status/{reference_no}', [CallbackController::class, 'status'])
-//     ->name('transaction.status');
 
-
-Route::middleware(['web', 'admin'])->group(function () {
+Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('inspection')->group(function () {
         Route::post('search', [InspectionController::class, 'search']);
         Route::post('update', [InspectionController::class, 'update']);
@@ -53,21 +47,17 @@ Route::middleware(['web', 'admin'])->group(function () {
             ->name('api.meter.re-reading');
         Route::get('bill/{reference_no}', [MeterController::class, 'bill'])
             ->name('api.meter.bill');
-        Route::get('bill/previous/{account_no}', [MeterController::class, 'previous_bill'])
-            ->name('api.meter.previous_bill');
+        Route::get('bill/latest/{account_no}', [MeterController::class, 'previous_bill'])
+            ->name('api.meter.latest_bill');
     });
 
-    Route::prefix('reprint')->group(function () {
-        Route::post('search', [ReprintController::class, 'search']);
-        Route::post('search/{reference_no}', [ReprintController::class, 'view']);
-    });
-
-    Route::get('sync', [SyncController::class, 'sync']);
+    Route::get('sync-in', [SyncController::class, 'syncIn']);
+    Route::post('sync-out', [SyncController::class, 'syncOut']);
+    Route::get('rates', [SyncController::class, 'getRates']);
+    Route::get('rules', [SyncController::class, 'getRules']);
 
 });
 
 Route::prefix('v1')->group(function() {
     Route::post('callback/{reference_no}', [PaymentController::class, 'callback']);
 });
-
-

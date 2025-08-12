@@ -12,13 +12,9 @@ class AdminGuardMiddleware
    public function handle($request, Closure $next)
     {
         if (!Auth::guard('admins')->check()) {
-            if ($request->expectsJson()) {
-                return response()->json(['message' => 'Unauthorized.'], 401);
-            }
-
             return redirect()->route('auth.login');
         }
-
+        
         return $next($request);
     }
 }

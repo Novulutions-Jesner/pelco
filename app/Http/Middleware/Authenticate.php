@@ -12,6 +12,10 @@ class Authenticate extends Middleware
      */
     protected function redirectTo(Request $request): ?string
     {
-        return $request->expectsJson() ? null : route('auth.login');
+        if (!$request->expectsJson()) {
+            return route('auth.login');
+        }
+
+        return null;
     }
 }

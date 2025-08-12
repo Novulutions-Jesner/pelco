@@ -11,6 +11,14 @@ use Illuminate\Support\Facades\Hash;
 
 class RatesService {
 
+    public function getPropertyType($rate_code)
+    {
+        return DB::table('property_types')
+                        ->where('rate_code', $rate_code)
+                        ->first()
+                        ->value('id');
+    }
+
     public function getBaseRates($property_type_id) {
         return BaseRate::where('property_type_id', $property_type_id)->orderBy('created_at', 'desc')->get();
     }
@@ -159,7 +167,8 @@ class RatesService {
         return $rates;
     }
 
-    public function recomputeRates($property_type) {
+    public function recomputeRates($property_type) 
+    {
 
         $rates = Rates::where('property_types_id', $property_type)->get();
         $baseRate = $this->getActiveBaseRate($property_type);

@@ -102,8 +102,6 @@ class ClientService {
         return $query->limit($limit)->get()->toArray();
     }
 
-
-
     public static function getStatusCode()
     {
         return StatusCode::select('name', 'code')->get();

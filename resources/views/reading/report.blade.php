@@ -2,6 +2,17 @@
 
 @section('content')
     <main class="main">
+        <div class="container">
+            <div class="d-flex gap-2 flex-wrap justify-content-center align-items-center">
+                @forelse($zones as $zn)
+                    <div class="card d-flex justify-content-center align-items-center p-2 border-primary">
+                        <div class="border-bottom w-100 text-center text-primary fw-bold">{{ $zn['count'] ?? 0 }} </div>
+                        <div>{{ $zn['zone'] }} - {{ $zn['area'] }}</div>
+                    </div>
+                 @empty
+                @endforelse
+            </div>
+        </div>
         <div class="responsive-wrapper">
             <div class="main-header d-flex justify-content-between">
                 <h1>All Meter Readings</h1>

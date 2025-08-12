@@ -22,61 +22,134 @@ class BillService {
         $this->paymentBreakdownService = $paymentBreakdownService;
     }
 
+    // public function getReading($reference_no)
+    // {
+    //     $bill = DB::table('readings')
+    //                 ->leftJoin('bill', 'readings.id','bill.reading_id')
+    //                 ->select(
+    //                     'bill.*', 
+    //                     'readings.account_no', 
+    //                     'readings.isReRead', 
+    //                     'readings.reread_reference_no',
+    //                     'readings.reader_name',
+    //                     'readings.consumption',
+    //                     'readings.previous_reading',
+    //                     'readings.present_reading',
+    //                     DB::raw("DATE_FORMAT(readings.created_at, '%Y-%m-%d') as created_at"),
+    //                     DB::raw("DATE_FORMAT(readings.updated_at, '%Y-%m-%d') as updated_at"),
+    //                 )
+    //                 ->where('bill.reference_no', $reference_no)
+    //                 ->first();
+        
+    //     $breakdown = DB::table('bill_breakdown')
+    //                 ->where('bill_id', $bill->id)
+    //                 ->get();
+
+    //     $discounts = DB::table('bill_discount')
+    //                 ->where('bill_id', $bill->id)
+    //                 ->get();
+
+    //     $account_no = $bill->account_no;
+
+    //     $client = DB::table('users')
+    //             ->join('concessioner_accounts', 'users.id', '=', 'concessioner_accounts.user_id')
+    //             ->leftJoin('property_types', 'concessioner_accounts.rate_code', '=', 'property_types.rate_code')
+    //             ->where('concessioner_accounts.account_no', $account_no)
+    //             ->select(
+    //                 'users.*',
+    //                 'concessioner_accounts.id as account_id',
+    //                 'concessioner_accounts.account_no',
+    //                 'concessioner_accounts.rate_code',
+    //                 'concessioner_accounts.meter_serial_no',
+    //                 'concessioner_accounts.address',
+    //                 'property_types.name as property_type_name'
+    //             )
+    //             ->first();
+            
+        
+    //     $bill_period_to = $bill->bill_period_to;    
+    //     $prevBilling = $previousConsumption = self::previousConsumption($account_no, $bill_period_to);
+
+    //     return [
+    //         'bill' => $bill,
+    //         'breakdowns' => $breakdown,
+    //         'discounts' => $discounts,
+    //         'client'    => $client,
+    //         'previousConsumption' => $prevBilling
+    //     ];
+    // }
+
     public function getReading($reference_no)
     {
         $bill = DB::table('readings')
-                    ->leftJoin('bill', 'readings.id','bill.reading_id')
-                    ->select('bill.*', 
-                        'readings.account_no', 
-                        'readings.isReRead', 
-                        'readings.reread_reference_no',
-                        'readings.reader_name',
-                        'readings.consumption',
-                        'readings.previous_reading',
-                        'readings.present_reading',
-                        DB::raw("DATE_FORMAT(readings.created_at, '%Y-%m-%d') as created_at"),
-                        DB::raw("DATE_FORMAT(readings.updated_at, '%Y-%m-%d') as updated_at"),
-                    )
-                    ->where('bill.reference_no', $reference_no)
-                    ->first();
-        
+            ->leftJoin('bill', 'readings.id', 'bill.reading_id')
+            ->select(
+                'bill.*',
+                'readings.account_no',
+                'readings.isReRead',
+                'readings.reread_reference_no',
+                'readings.reader_name',
+                'readings.consumption',
+                'readings.previous_reading',
+                'readings.present_reading',
+                DB::raw("DATE_FORMAT(readings.created_at, '%Y-%m-%d') as created_at"),
+                DB::raw("DATE_FORMAT(readings.updated_at, '%Y-%m-%d') as updated_at"),
+            )
+            ->where('bill.reference_no', $reference_no)
+            ->first();
+
+        if (!$bill) {
+            throw new \Exception('no bill found for `'.$reference_no.'`');
+        }
+
         $breakdown = DB::table('bill_breakdown')
-                    ->where('bill_id', $bill->id)
-                    ->get();
+            ->where('bill_id', $bill->id)
+            ->get();
 
         $discounts = DB::table('bill_discount')
-                    ->where('bill_id', $bill->id)
-                    ->get();
+            ->where('bill_id', $bill->id)
+            ->get();
+
+        $discount_information = DB::table('customer_payment_discount')
+            ->where('account_no', $bill->account_no)
+            ->whereDate('effective_date', '<=', $bill->bill_period_from)
+            ->whereDate('expired_date', '>=', $bill->bill_period_from)
+            ->first();
 
         $account_no = $bill->account_no;
 
         $client = DB::table('users')
-                ->join('concessioner_accounts', 'users.id', '=', 'concessioner_accounts.user_id')
-                ->leftJoin('property_types', 'concessioner_accounts.rate_code', '=', 'property_types.rate_code')
-                ->where('concessioner_accounts.account_no', $account_no)
-                ->select(
-                    'users.*',
-                    'concessioner_accounts.id as account_id',
-                    'concessioner_accounts.account_no',
-                    'concessioner_accounts.rate_code',
-                    'concessioner_accounts.meter_serial_no',
-                    'concessioner_accounts.address',
-                    'property_types.name as property_type_name'
-                )
-                ->first();
-            
-        
-        $bill_period_to = $bill->bill_period_to;    
+            ->join('concessioner_accounts', 'users.id', '=', 'concessioner_accounts.user_id')
+            ->leftJoin('property_types', 'concessioner_accounts.rate_code', '=', 'property_types.rate_code')
+            ->where('concessioner_accounts.account_no', $account_no)
+            ->select(
+                'users.*',
+                'concessioner_accounts.id as account_id',
+                'concessioner_accounts.account_no',
+                'concessioner_accounts.rate_code',
+                'concessioner_accounts.meter_serial_no',
+                'concessioner_accounts.address',
+                'property_types.name as property_type_name'
+            )
+            ->first();
+
+        if (!$client) {
+            throw new \Exception('no concessionaire found for bill `'.$reference_no.'`');
+        }
+
+        $bill_period_to = $bill->bill_period_to;
         $prevBilling = $previousConsumption = self::previousConsumption($account_no, $bill_period_to);
 
         return [
             'bill' => $bill,
             'breakdowns' => $breakdown,
             'discounts' => $discounts,
-            'client'    => $client,
-            'previousConsumption' => $prevBilling
+            'client' => $client,
+            'previousConsumption' => $prevBilling,
+            'discount_information' => $discount_information
         ];
     }
+
 
     # The $payload array can have two possible structures:
     # 1. Full reading details with optional flags and metadata:
@@ -105,6 +178,12 @@ class BillService {
     #    ]
     public function generateReading(array $payload) 
     {
+        $isReRead = $payload['isReRead'] === 'true'; # if reread
+
+        if($isReRead) {
+            # delete the old read when reread
+            $this->deleteBillWhenReRead($account_no, $date);
+        }
 
         $rules = $this->getRules();  # Get system-wide billing rules
 
@@ -112,7 +191,6 @@ class BillService {
         $date = $payload['reading_month'];  # Billing period end date
         $present_reading = (int) $payload['present_reading'];  # Current meter reading
         $previous_reading = (int) $payload['previous_reading'];  # Previous meter reading
-        $isReRead = $payload['isReRead'] === 'true'; # if reread
 
         $billing_to = $date;  # Billing end date is based on reading month
 
@@ -201,11 +279,6 @@ class BillService {
             $amount_after_due = 0;
         }
 
-        if($isReRead) {
-            # delete the old read when reread
-            $this->deleteBillWhenReRead($account_no, $date);
-        }
-
         # Prepare reading record for database
         $reading = [
             'client_reference_no' => $payload['client_reference_no'] ?? null,
@@ -280,7 +353,9 @@ class BillService {
             ->where('created_at', $date)
             ->first();
 
-        if (!$reading) return;
+        if (!$reading) {
+            throw new \Exception('unable to delete previous reading for re-read');
+        };
 
          $bill = DB::table('bill')->where('reading_id', $reading->id)->first();
 
@@ -503,14 +578,34 @@ class BillService {
     }
 
     private function getBasicCharge($rate_code, $consumption)
-    {
+    {   
         if(config('app.product') === 'novustream') {
             # novustream
             $rate = DB::table('rates')
                 ->leftJoin('property_types', 'rates.property_types_id', '=', 'property_types.id')
                 ->where('rates.cu_m', $consumption)
                 ->where('property_types.rate_code', $rate_code)
-                ->value('amount') ?? 0;
+                ->value('amount');
+
+            if(is_null($rate)) {
+                $lastRate = DB::table('rates')
+                            ->leftJoin('property_types', 'rates.property_types_id', '=', 'property_types.id')
+                            ->where('property_types.rate_code', $rate_code)
+                            ->orderByDesc('rates.cu_m')
+                            ->select('rates.cu_m', 'rates.charge', 'rates.amount')
+                            ->first();
+                
+                $cum = $lastRate->cu_m;
+                $charge = $lastRate->charge;
+                $total_amount = $lastRate->amount;
+                
+                for($i = $cum; $i <= $consumption; $i++) {
+                    $total_amount += $charge;    
+                }
+
+                $rate = $total_amount;
+            }
+
         } else {
             # novusurge
             $base_rate = DB::table('base_rate')

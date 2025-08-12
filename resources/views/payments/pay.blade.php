@@ -24,7 +24,7 @@
                             <div class="bg-danger d-flex align-items-center justify-content-between mt-4 p-3 text-uppercase fw-bold text-white">
                                 Total Amount Due:
                                 <h3 class="ms-2">
-                                    PHP {{ number_format((float) ($data['bill']['amount_due'] ?? 0), 2) }}
+                                    PHP {{ number_format((float) ($payment['total_amount'] ?? 0), 2) }}
                                 </h3>
                             </div>
                             <div class="card mt-4">
@@ -39,27 +39,34 @@
                                     <div class="mb-3">
                                         <div class="text-end">
                                             <label for="previous" class="form-label">Arrears</label>
-                                            <h2>PHP {{ number_format((float) ($data['bill']['arrears'] ?? 0), 2) }}</h2>
+                                            <h2>PHP {{ number_format((float) ($payment['arrears'] ?? 0), 2) }}</h2>
                                         </div>
                                     </div>
                                     <div class="mb-3">
                                         <div class="text-end">
                                             <label for="total_charges" class="form-label">Current Billing</label>
-                                            <h2 class="fw-bold">PHP {{ number_format($data['bill']['current_billing'], 2) }}</h2>
+                                            <h2 class="fw-bold">PHP {{ number_format($payment['current_billing'], 2) }}</h2>
                                         </div>
-                                        @if($data['bill']['advances'])
+                                        @if($payment['advances'])
                                             <div class="text-end">
-                                                <h6 class="text-primary" style="font-size: 12px;">- PHP {{ number_format($data['bill']['advances'], 2) }} (ADVANCES)</h6>
+                                                <h6 class="text-primary" style="font-size: 12px;">- PHP {{ number_format($payment['advances'], 2) }} (ADVANCES)</h6>
                                             </div>
                                         @endif
-                                        {{-- <div class="text-end">
-                                            <h6 class="text-danger" style="font-size: 12px;">+ PHP {{ number_format((float)($data['bill']['penalty'] ?? 0), 2) }} (PENALTY)</h6>
-                                        </div> --}}
+                                        @if($payment['penalty'])
+                                            <div class="d-flex justify-content-end w-100">
+                                                <hr class="w-75">
+                                            </div>
+                                            <div class="text-end text-uppercase">
+                                                <h6 class="text-danger fw-bold" style="font-size: 12px;">+ PHP {{ number_format((float)($payment['penalty'] ?? 0), 2) }} (PENALTY)</h6>
+                                                <h6 class="text-primary fw-bold" style="font-size: 12px;">Due date was on {{ $payment['due_date'] }}</h6>
+                                                <h6 class="text-primary fw-bold" style="font-size: 12px;">Today is {{ $payment['current_date'] }}</h6>
+                                            </div>
+                                        @endif
                                     </div>
                                     <div class="d-flex justify-content-end align-items-center gap-3 mb-2">
                                         <div class="text-end">
                                             <label for="total_charges" class="form-label">Total Amount</label>
-                                            <h1 class="fw-bold text-danger">PHP {{ number_format((float) ($data['bill']['amount_due'] ?? 0), 2) }}</h1>
+                                            <h1 class="fw-bold text-danger">PHP {{ number_format((float) ($payment['total_amount'] ?? 0), 2) }}</h1>
                                         </div>
                                     </div>
                                     <div class="d-flex justify-content-end w-100">
@@ -118,7 +125,7 @@
         @endif
 
         const isPaid = '{{$data["bill"]["isPaid"] == true}}';
-        const total = '{{ (float) $data["bill"]["amount_due"] }}';
+        const total = '{{ (float) $payment["total_amount"] }}';
 
         $('#payment_amount')
             .val('0')

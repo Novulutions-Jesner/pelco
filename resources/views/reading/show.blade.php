@@ -24,7 +24,7 @@
                 style="background-color: #32667e; color: white; padding: 12px 40px; text-align:center; text-transform: uppercase; display: flex; align-items: center; gap: 8px; border: none; border-radius: 5px; cursor: pointer;">
                 <i style="font-size: 15px;" class='bx bxs-download'></i> Download
             </button>
-            @if(!$data['bill']['isPaid'] == true)
+            @if($data['bill']['isPaid'] == false && $isReRead['isLatest'])
                 <button 
                     class="reRead" 
                     style="text-align: center; background-color: #32667e; color: white; padding: 12px 40px; text-align:center; text-transform: uppercase; display: flex; align-items: center; gap: 8px; border: none; border-radius: 5px; cursor: pointer;">
@@ -73,6 +73,80 @@
     </div>
 </div>
 @endsection
+<style>
+
+    .print-controls {
+        a, button {
+            font-size: 14px !important;
+            font-weight: 600;
+        }
+    }
+
+    @import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap");
+
+    .web-logo {
+        width: 90px;
+        margin: 0 auto 10px auto !important;
+    }
+
+    .print-logo {
+        display: none !important;
+    }
+
+    @media print {
+        
+        @page {
+            margin: 0mm 5mm 10mm 0mm;
+        }
+
+        .web-logo {
+            display: block !important;
+        }
+        
+        .oversized div {
+            font-size: 15px !important;
+            font-weight: 800 !important;
+        }
+
+        .oversized-2 ul li {
+            font-size: 10px !important;
+            font-weight: 800 !important;
+        }
+
+        body * {
+            padding: 0px !important;
+            box-shadow: none !important;
+            visibility: visible !important;
+            font-size: 10px !important;
+            font-weight: 600;
+            font-family: monospace;
+        }
+
+        .navbar, header, .print-controls {
+            display: none !important;
+        }
+
+        .isPaid {
+            display: none;
+            visibility: hidden;
+        }
+
+        svg {
+            width: 80px !important;
+        }
+
+        .remarker-note {
+            color: #000 !important;
+        }
+
+        .print-logo {
+            width: 100px;
+            margin: 0 auto 10px auto !important;
+            display: block !important;
+        }
+        
+    }
+</style>
 
 @section('script')
 <script>
@@ -110,39 +184,42 @@ $(function () {
     });
 
     $('.print-js').on('click', function () {
-        var billContent = $('#bill').html(); 
-        var printWindow = window.open('', '', 'width=800,height=600');
+        const billContent = document.getElementById('bill');
+        if (!billContent) return;
 
-        printWindow.document.write(`
-            <html>
-                <head>
-                    <title>Print Bill</title>
-                    <style>
-                        body {
-                            font-family: monospace;
-                            font-size: 10px;
-                            font-weight: 600;
-                            padding: 0;
-                            margin: 0;
-                        }
-                        svg {
-                            width: 80px !important;
-                        }
-                        .print-logo {
-                            width: 100px;
-                            margin: 0 auto 10px auto !important;
-                            display: block !important;
-                        }
-                    </style>
-                </head>
-                <body onload="window.print(); window.close();">
-                    <div id="bill">${billContent}</div>
-                </body>
-            </html>
-        `);
+        const originalContent = document.body.innerHTML;
 
-        printWindow.document.close();
+        const printContent = `
+            <style>
+                body {
+                    font-family: monospace;
+                    font-size: 10px;
+                    font-weight: 600;
+                    padding: 0;
+                    margin: 0;
+                }
+                svg {
+                    width: 80px !important;
+                }
+                .print-logo {
+                    width: 100px;
+                    margin: 0 auto 10px auto !important;
+                    display: block !important;
+                }
+            </style>
+            ${billContent.innerHTML}
+        `;
+
+        document.body.innerHTML = printContent;
+
+        window.print();
+
+        window.onafterprint = function () {
+            document.body.innerHTML = originalContent;
+            location.reload(); 
+        };
     });
+
 });
 </script>
 @endsection

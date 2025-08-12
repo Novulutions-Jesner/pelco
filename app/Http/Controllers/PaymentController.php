@@ -238,52 +238,28 @@ class PaymentController extends Controller
 
         }
 
-        $data = $this->billService->getReading($reference_no);
-
-        // if(!is_null($data['active_payment'])) {
-        //     return redirect()->route('payments.pay', ['reference_no' => $data['active_payment']['reference_no']]);
-        // }
+        $bill = $this->getPendingPayment($reference_no);
+        $data = $bill['data'];
+        $payment = $bill['payment'];
 
         $url = env('NOVUPAY_URL') . '/payment/merchants/' . $reference_no;
 
         $qr_code = $this->generateService::qr_code($url, 80);
     
 
+
+        
+
         $data['company_information'] = $this->clientService->getInfo();
         $data = json_decode(json_encode($data), true);
 
-        return view('payments.pay', compact('data', 'reference_no', 'qr_code'));
+        return view('payments.pay', compact('data', 'payment', 'reference_no', 'qr_code'));
 
-    }
-
-    private function getBill(string $reference_no, $payload = null, bool $strictAmount = false)
-    {
-        $data = $this->meterService::getBill($reference_no);
-    
-        if (!$data || !isset($data['current_bill'])) {
-            return ['error' => 'Bill not found'];
-        }
-    
-        $total = (float) $data['current_bill']['amount'] + (float) $data['current_bill']['penalty'];
-    
-        if($strictAmount) {
-            $validator = Validator::make($payload, [
-                'payment_amount' => 'required|gte:' . $total
-            ], [
-                'payment_amount.gte' => 'Cash payment is insufficient'
-            ]);
-        
-            if ($validator->fails()) {
-                return ['error' => $validator->errors()->first()];
-            }
-        }
-    
-        return ['data' => $data]; 
     }
     
     public function processCashPayment(string $reference_no, array $payload) {
         
-        $result = $this->getBill($reference_no, $payload, true);
+        $result = $this->billService->getReading($reference_no);
     
         if (isset($result['error'])) {
             return redirect()->back()->with('alert', [
@@ -292,12 +268,15 @@ class PaymentController extends Controller
             ]);
         }
     
-        $data = $result['data']; 
     
-        $now = Carbon::now()->format('Y-m-d H:i:s');
+        $bill = $this->getPendingPayment($reference_no);
+        $data = $bill['data'];
+        $payment = $bill['payment'];
+        
+        $total_amount = (float) $payment['total_amount'];
+        $amount_paid = (float) $payload['payment_amount'];
+        $change = $amount_paid - $total_amount;
 
-        $amount = (float) $data['current_bill']['amount'] + (float) $data['current_bill']['penalty'];
-        $change = (float) $payload['payment_amount'] - $amount;
         $forAdvancePayment = isset($payload['for_advances']) && $payload['for_advances'] ? true : false;
 
         $saveChange = false;
@@ -306,7 +285,7 @@ class PaymentController extends Controller
             $saveChange = true;
         }
             
-        $currentBill = Bill::find($data['current_bill']['id']);
+        $currentBill = Bill::find($data['bill']->id);
 
         if ($currentBill) {
             $currentBill->update([
@@ -314,27 +293,27 @@ class PaymentController extends Controller
                 'amount_paid' => $payload['payment_amount'],
                 'change' => $change,
                 'payor_name' => $payload['payor'],
-                'date_paid' => $now,
+                'date_paid' => Carbon::now(),
                 'isChangeForAdvancePayment' => $saveChange
             ]);
         }
 
-        if (!empty($data['unpaid_bills'])) {
-            foreach ($data['unpaid_bills'] as $unpaid_bill) {
-                $unpaidBill = Bill::find($unpaid_bill['id']);
+        // if (!empty($data['unpaid_bills'])) {
+        //     foreach ($data['unpaid_bills'] as $unpaid_bill) {
+        //         $unpaidBill = Bill::find($unpaid_bill['id']);
 
-                if ($unpaidBill) {
-                    $unpaidBill->update([
-                        'payor_name' => $payload['payor'],
-                        'date_paid' => $now,
-                        'isPaid' => true,
-                        'amount_paid' => $payload['payment_amount'],
-                        'change' => $change,
-                        'paid_by_reference_no' => $reference_no
-                    ]);
-                }
-            }
-        }
+        //         if ($unpaidBill) {
+        //             $unpaidBill->update([
+        //                 'payor_name' => $payload['payor'],
+        //                 'date_paid' => $now,
+        //                 'isPaid' => true,
+        //                 'amount_paid' => $payload['payment_amount'],
+        //                 'change' => $change,
+        //                 'paid_by_reference_no' => $reference_no
+        //             ]);
+        //         }
+        //     }
+        // }
 
     
         return redirect()->back()->with('alert', [
@@ -362,6 +341,44 @@ class PaymentController extends Controller
             'redirect' => $url,
         ]);
 
+    }
+
+    private function getPendingPayment(string $reference_no) {
+
+        $data = $this->billService->getReading($reference_no);
+
+        $now = Carbon::now();
+        $due_date = Carbon::parse($data['bill']->due_date);
+        $hasPenalty = false;
+
+        if($now->gt($due_date)) {
+            $hasPenalty = true;
+        } 
+
+        if($hasPenalty) {
+            $payment = [
+                'arrears' =>  $data['bill']->arrears,
+                'advances' => $data['bill']->advances,
+                'penalty' => $data['bill']->penalty,
+                'due_date' => $due_date->format('M, d Y'),
+                'current_date' => $now->format('M, d Y'),
+                'current_billing' => $data['bill']->current_billing,
+                'total_amount' => $data['bill']->amount_after_due,
+            ];
+        } else {
+            $payment = [
+                'arrears' =>  $data['bill']->arrears,
+                'advances' => $data['bill']->advances,
+                'current_billing' => $data['bill']->current_billing,
+                'penalty' => 0,
+                'total_amount' => $data['bill']->amount_due,
+            ];
+        }
+
+        return [
+            'data' => $data,
+            'payment' => $payment,
+        ];
     }
 
     public function callback(Request $request, string $reference_no) {

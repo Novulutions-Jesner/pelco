@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
+
 class LoginController extends Controller
 {
 
@@ -28,6 +29,8 @@ class LoginController extends Controller
             if (Auth::guard('admins')->attempt($credentials)) {
 
                 $user = Auth::guard('admins')->user();
+
+                $this->storeApiToken($user);
                 
                 if (in_array($user->user_type, ['admin', 'cashier'])) {
                     return redirect()->route('dashboard');
@@ -52,6 +55,12 @@ class LoginController extends Controller
         return redirect()->back()
             ->withInput()
             ->withErrors(['password' => 'Email or password is incorrect']);
+    }
+
+    protected function storeApiToken($user)
+    {
+        $token = $user->createToken('API Token')->plainTextToken;
+        session(['api_token' => $token]);
     }
 
     public function logout()
