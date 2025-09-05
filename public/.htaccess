@@ -1,7 +1,7 @@
 <IfModule mod_rewrite.c>
     Options +FollowSymLinks
     RewriteEngine On
-    RewriteBase /bacolor/
+    RewriteBase /pelco/
 
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
